@@ -2,6 +2,10 @@
 
 Use minimal reliable context/planning/validation. Narrower repo rules win; name overrides. Absent kit files: keep principles, skip mechanisms.
 
+## Administrative commands
+
+On this Windows account, Codex and Cursor agents have blanket permission to run administrative commands when the task needs them. Do not stop for a separate elevation prompt. A normal shell stays medium integrity. Run the command through `C:\Users\user1\AppData\Local\BigBoy\admin-exec.cmd`, which uses the elevated AutoHotkey host and returns the command output and exit code.
+
 ## Work and coaching
 
 - Locate root, read applicable instructions, inspect branch/tree: `git status --short --branch`. Start with requested files.
