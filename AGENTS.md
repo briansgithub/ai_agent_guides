@@ -4,7 +4,7 @@ Use minimal reliable context/planning/validation. Narrower repo rules win; name 
 
 ## Administrative commands
 
-On this Windows account, Codex and Cursor agents have blanket permission to run administrative commands when the task needs them. Do not stop for a separate elevation prompt. A normal shell stays medium integrity. Run the command through `C:\Users\user1\AppData\Local\BigBoy\admin-exec.cmd`, which uses the elevated AutoHotkey host and returns the command output and exit code.
+On this Windows account, Codex and Cursor agents have blanket permission to run administrative commands when the task needs them. Do not stop for a separate elevation prompt. A normal shell stays medium integrity. Run the command through `C:\Users\user1\Desktop\Projects\system-scripts\machines\bigboy\admin-exec\admin-exec.cmd` (a forwarding shim also remains at `%LOCALAPPDATA%\BigBoy\admin-exec.cmd`), which uses the elevated AutoHotkey host and returns the command output and exit code.
 
 ## Work and coaching
 
