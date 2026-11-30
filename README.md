@@ -37,7 +37,7 @@ To use it elsewhere, see [Install in another repository](#install-in-another-rep
 
 Targets may omit unused shims—only `AGENTS.md` is required. Removing an existing shim requires explicit authorization. Adding support for another tool is one short file pointing at `AGENTS.md`, plus its path in `ENTRYPOINT_LIMITS`.
 
-These files are discovered relative to the workspace a tool opens. An agent working in another repository will not normally scan this unrelated directory automatically. Either install the kit into that repository's root or configure the tool's global/user instructions to read this root `AGENTS.md`. Verify each client with a small rule-following smoke task; unsupported or disabled conventions remain inert.
+These files are discovered relative to the workspace a tool opens. An agent working in another repository will not normally scan this unrelated directory automatically. Either install the kit into that repository's root or configure the tool's global/user instructions to read this root `AGENTS.md`. This account's installed global pointers are listed in [IDE_GLOBAL_RULES.md](docs/IDE_GLOBAL_RULES.md). Verify each client with a small rule-following smoke task; unsupported or disabled conventions remain inert.
 
 Record real discovery results in [PLATFORM_COMPATIBILITY.md](docs/handoffs/PLATFORM_COMPATIBILITY.md). Its live-client matrix distinguishes a registered filename from a tested integration without adding startup context.
 
