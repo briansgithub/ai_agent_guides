@@ -610,6 +610,24 @@ class EndToEndTests(unittest.TestCase):
             f"AGENTS.md drifted into {risk.risk} risk ({risk.token_estimate} est. tokens)",
         )
 
+    def test_shipping_rules_remain_tool_agnostic_and_portable(self) -> None:
+        """Shipping rules must stay portable: zero machine-local paths or personal orchestrator hardcoding."""
+        forbidden = ("agent-dispatch", "dispatch_submit", "prompt_group_id", "C:\\Users\\", "bigboy")
+        targets = [
+            ROOT / "AGENTS.md",
+            ROOT / "README.md",
+            *(ROOT / "docs" / "handoffs").glob("*.md"),
+        ]
+        for path in targets:
+            text = path.read_text(encoding="utf-8")
+            low = text.lower()
+            for token in forbidden:
+                self.assertNotIn(
+                    token.lower(),
+                    low,
+                    f"Non-portable token {token!r} leaked into {path.relative_to(ROOT)}",
+                )
+
     def test_docs_and_validator_agree_on_agents_budget(self) -> None:
         limit = f"{validate_handoffs.ENTRYPOINT_LIMITS['AGENTS.md']:,}"
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

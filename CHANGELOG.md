@@ -5,6 +5,21 @@ installed copy cannot be upgraded by a package manager. Record the installed
 version in that repository's handoff history, and consult this file when
 upgrading.
 
+## 2.3.0
+
+Makes delegation, model-routing, and multi-agent coordination rules fully tool-agnostic and adaptable across dynamic agent topologies (subagents, swarms, MCP/CLI task workers, and durable worktree branches) while optimizing token efficiency.
+
+### Added
+
+- Explicit distinction in `MULTI_AGENT.md`, `MASTER_HANDOFF.md`, `REPOSITORY.md`, and `README.md` between **ephemeral / orchestrator-managed workers** (working directly in harness-assigned checkouts without `docs/handoffs/` boilerplate) and **durable concurrent branches** (full sibling-worktree + mirrored branch handoffs).
+- Regression test in `scripts/test_agent_tools.py` guarding shipping rules against hardcoded personal orchestrator identifiers or machine-local paths.
+
+### Changed
+
+- Updated `AGENTS.md` (within the strict 5,000-character low-risk budget) and `GIT_WORKFLOW.md` to scope local `git status` and pre-reads to direct work, skip duplicate coordinator reads when delegating to workspace-capable workers, prefer fresh sessions or isolated workers over appending unrelated work to bloated conversations, and offload deterministic build/test/lint checks directly to shell execution.
+- Broadened `MODEL_ROUTING.md` to permit autonomous use of any already-configured runtime, subagent, MCP, or CLI delegation tool (including zero-token deterministic runners) without forcing a manual human model-switch pause, while keeping primary-session switches and unconfigured providers developer-gated.
+- Clarified external worktree placement (sibling path or dedicated external harness root, never nested inside a repository) and disposable ephemeral worktree cleanup when zero unmerged unique work remains, while preserving authorization gates for default-branch merges and durable branch/worktree deletion.
+
 ## 2.2.0
 
 Restores portability, compliance-friendly `AGENTS.md` structure, and passing self-validation; resolves cross-file rule contradictions; upgrades all three tools and adds a stdlib installer.
