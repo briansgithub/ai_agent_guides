@@ -4,7 +4,7 @@ Follow these defaults unless the user's current request or a narrower repository
 
 ## 1. Inspect and protect
 
-1. Start with `git status --short --branch` and inspect the relevant diff before editing.
+1. For direct local work, start with `git status --short --branch` and inspect the relevant diff before editing. When immediately delegating a self-contained task to a configured worker that runs inside the workspace, skip duplicate coordinator `git status` and file reads—let the worker inspect its checkout.
 2. Treat every pre-existing change as someone else's work until proven otherwise. Never overwrite, restore, stash, stage, or commit unrelated paths.
 3. Use `git diff --stat` before a full diff, scope commands with `-- <paths>`, and inspect `git diff --cached` before committing.
 4. Never commit secrets, credentials, machine-local configuration, build products, generated artifacts, or large binaries unless the repository intentionally tracks them.
@@ -12,9 +12,9 @@ Follow these defaults unless the user's current request or a narrower repository
 ## 2. Branch by default
 
 1. Keep the default branch for integration. Start new features on `feature/<purpose>`, fixes on `fix/<purpose>`, and maintenance on `chore/<purpose>` unless the repository defines another pattern. In repositories without `REPOSITORY.md` where the user is actively working on `main` (or `main` already has dirty WIP), respect the active branch or ask before switching away from dirty work.
-2. Use one branch for one coherent purpose. Create a new branch autonomously when starting distinct work; do not mix unrelated changes to avoid another branch.
+2. Use one branch for one coherent purpose. Create a new branch autonomously when starting distinct work; do not mix unrelated changes to avoid another branch. When running as an ephemeral worker inside a worktree/branch already assigned by a coordinator or orchestration harness, work directly in that assigned branch instead of creating nested branches.
 3. Start from the correct base. Distinguish local branches, remote-tracking refs, and actual remote branches: run `git fetch` and inspect upstream/divergence before drawing conclusions about the server or integrating remote changes. Rejected pushes signal other work, not barriers to bypass.
-4. Use a separate sibling worktree for concurrent agents. Never switch or repurpose another agent's branch or dirty checkout.
+4. Use a separate external worktree (sibling or harness-managed external root) for concurrent writing agents. Never nest a worktree inside a repository or switch/repurpose another agent's branch or dirty checkout.
 
 ## 3. Stage narrowly
 
@@ -42,7 +42,7 @@ Do not perform any of the following without current explicit authorization or an
 - Force-update refs with `push --force`, `--force-with-lease`, non-fast-forward pushes, or refspec deletion.
 - Bypass safeguards such as hooks or signing requirements.
 
-A normal new commit is the explicit exception: it appends history and is autonomous under section 4. Creating a task branch is also autonomous. Push, PR creation, merge, release/tag creation, cleanup, and remote changes remain authorization-gated unless `REPOSITORY.md` contains a matching standing grant.
+A normal new commit is the explicit exception: it appends history and is autonomous under section 4. Creating a task branch is also autonomous. An orchestrator/harness may also clean up a disposable ephemeral worktree it created for the current task once the work is already merged, read-only, or explicitly abandoned and no unmerged unique work remains. Push, PR creation, merge into the default branch, release/tag creation, durable branch/worktree deletion, and remote changes remain authorization-gated unless `REPOSITORY.md` contains a matching standing grant.
 
 ## 6. Integrate and recover safely
 

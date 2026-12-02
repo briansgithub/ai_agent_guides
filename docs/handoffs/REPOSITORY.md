@@ -7,7 +7,7 @@ Customize this file during installation. It defines standing repository choices 
 - Default branch: `main` (change if different; also rename `docs/handoffs/main.md` and `main.history.md` to match, and update the index row)
 - Shared remote: `origin` (change if different)
 - Branch names: `feature/<purpose>`, `fix/<purpose>`, `chore/<purpose>`
-- Worktree layout: sibling of the primary checkout, named `../<repo>-wt-<slug>` (or the configured sibling root); never nested in the repository or another worktree
+- Worktree layout: outside the primary checkout—either sibling `../<repo>-wt-<slug>` or a dedicated external worktree root; never nested in the repository or another worktree
 - Worktree commits are ordinary branch history. `push` publishes the feature branch; an authorized merge/PR from the primary checkout is required to land it on the default branch.
 - Merge strategy: merge commit (`--no-ff`) by default; change deliberately if needed
 - Close sequence: verify reachability and archive/commit handoff history; obtain explicit authorization before removing a worktree or deleting any local/remote branch
@@ -39,8 +39,8 @@ Do not use standing grants for force pushes, history rewriting, discarding unkno
 - Formal implementation plan: not required for routine, localized, or clearly specified work, including ordinary IDE prompts
 - Use a plan when requested or when work is ambiguous, high-risk, multi-phase, dependency-ordered, cross-system, or likely to span sessions
 - Reuse an existing plan; update it only when the approach materially changes
-- Coordination tier: **routine** localized/single-session work uses Git only; **durable** material, risky, decision-heavy, or multi-session work uses a branch handoff/history; **concurrent** work also uses one sibling worktree per agent
-- Routine branches are intentionally absent from the handoff index. Durable and concurrent branches must be indexed and validated with `--require-current-handoff`
+- Coordination tier: **routine** localized/single-session work uses Git only; **durable** material, risky, decision-heavy, or multi-session work uses a branch handoff/history; **concurrent** work isolates each parallel writer in an external worktree (or disjoint paths)—durable concurrent branches add mirrored handoffs, while ephemeral orchestrator-managed workers skip handoff boilerplate unless escalated
+- Routine branches and ephemeral worker checkouts are intentionally absent from the handoff index. Durable and durable-concurrent branches must be indexed and validated with `--require-current-handoff`
 - Context strategy: inspect relevant files first and expand only when evidence or risk requires it
 - Context preflight: batch-scan generated or unfamiliar artifacts (logs, build output, data dumps, vendored trees) with `python scripts/context_probe.py scan <paths>` before emitting contents; ordinary source and documentation do not need a preflight
 - Append-only records: search first when possible; otherwise retrieve recent log/history chunks and page backward only as needed

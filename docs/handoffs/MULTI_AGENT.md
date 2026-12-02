@@ -1,14 +1,23 @@
-# Multi-Agent Parallel Work (Git Worktrees)
+# Multi-Agent Parallel Work (Fleets & Git Worktrees)
 
-Use this only when two or more agents are actually working on the same repository at once. Merely using an IDE or considering future parallel work does not require loading this guide.
+Use this only when two or more agents are actively working on the same repository at once. Merely using an IDE or considering future parallel work does not require loading this guide.
+
+## Choose the worker topology
+
+Match isolation and record-keeping to the worker's lifecycle instead of applying heavy branch bureaucracy to short delegated runs:
+
+| Topology | Isolation | Branch & handoff expectations |
+|---|---|---|
+| **Ephemeral / orchestrator-managed workers** (subagents, parallel task workers, swarms, pipelines) | Harness-assigned external worktree, read-only sandbox, or disjoint owned paths | Work directly in the assigned checkout/branch; skip `docs/handoffs/` records and `--require-current-handoff`; return concise verified diffs/artifacts to the coordinator. Escalate to durable records only if work stops mid-flight and needs multi-session resumption. |
+| **Durable concurrent branches** (independent human-facing or multi-session parallel streams) | One dedicated external Git worktree per agent/branch | Follow the full standard workflow below: mirrored branch handoff + `.history.md`, explicit owned/no-go paths, and `--require-current-handoff`. |
 
 ## Rule
 
-**Do not run parallel agents in one shared working directory.**
+**Do not run parallel writing agents in one shared working directory without disjoint path ownership.**
 
-One folder + one checkout forces branch switching, stashing, file overwrites, lock conflicts, and stale agent context.
+One folder + one checkout with overlapping writers forces branch switching, stashing, file overwrites, lock conflicts, and stale agent context.
 
-**Isolate each agent with its own Git worktree:** a separate folder checked out to that agent’s branch, linked to the same underlying `.git` database.
+**Isolate parallel writers with their own Git worktree:** a separate folder checked out to that agent’s branch, linked to the same underlying `.git` database. Read-only researchers or verifiers may share an existing checkout safely.
 
 ## Why worktrees
 
@@ -47,20 +56,22 @@ One folder + one checkout forces branch switching, stashing, file overwrites, lo
 
 ### Layout, history, and ownership
 
-- Put worktrees beside the primary clone (for example `../repo-wt-foo`); a repository or another worktree must never contain one. Use the repository's configured sibling root and naming pattern.
+- Put worktrees outside the primary clone (a sibling folder such as `../repo-wt-foo`, or a dedicated external worktree root managed by an orchestration harness); a repository or another worktree must never contain one. Use the repository's configured layout when specified.
 - A worktree is another checkout of a normal branch, not a disposable copy. Its commits are visible through `git log --all`/`git branch -a`; `git push` publishes that branch only. Merge/PR from the primary/default checkout is what makes the work part of `main`. If “sync” direction is unclear, ask before changing branches or deleting worktrees.
-- Record the worktree path, branch, and owned/no-go paths in the active handoff. If another agent has changed an overlapping path, stop before overwriting, notify the owner, and let an authorized Git merge/review resolve it. Never reset, stash, or delete another agent's WIP.
+- Record the worktree path, branch, and owned/no-go paths in the active handoff for durable concurrent streams (or in the coordinator's task brief for ephemeral workers). If another agent has changed an overlapping path, stop before overwriting, notify the owner, and let an authorized Git merge/review resolve it. Never reset, stash, or delete another agent's WIP.
 
 ### Completion and cleanup
 
 From the primary/default checkout, after an authorized merge or PR landing:
 
 1. Confirm the feature tip or merge commit is reachable from the remote default branch (`git merge-base --is-ancestor`).
-2. Archive the branch handoff/history and update the close ledger/index as required.
-3. Run `git worktree list`, then request explicit authorization before removing the sibling worktree or deleting its local branch.
+2. Archive the branch handoff/history and update the close ledger/index as required (durable streams only).
+3. Run `git worktree list`, then request explicit authorization before removing a durable worktree or deleting its local branch.
 4. Delete the remote branch only with separate owner authorization and after reachability is verified.
 
-If the worktree is dirty or the feature is not merged into the default branch, stop and preserve it—even if its branch was pushed. Do not use `git worktree remove --force`, `git branch -D`, or delete a worktree owned by another agent without explicit authorization.
+For **ephemeral harness-managed worktrees** created solely for a delegated run, the orchestrator/harness may clean up the temporary checkout once its result is already merged, read-only, or explicitly abandoned and **zero unmerged unique work remains**. Merging into the default branch and deleting any durable/human branch always remain authorization-gated.
+
+If any worktree is dirty or contains unmerged unique work, stop and preserve it—even if its branch was pushed. Do not use `git worktree remove --force`, `git branch -D`, or delete a worktree owned by another agent without explicit authorization.
 
 List worktrees anytime:
 
