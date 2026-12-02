@@ -36,7 +36,7 @@ When a switch is warranted:
 
 If the current model is suitable, say so once and proceed without asking. If identity or alternatives are unknown, recommend a capability class; ask only when the uncertainty could materially change quality or cost. If the developer declines or no switch is available, record that decision once and continue when authorized—do not ask repeatedly.
 
-Agents may autonomously use configured runtime, subagent, MCP, or CLI delegation tools—including multi-pool routers and zero-token deterministic shell/build runners—when delegating reduces total token/quota cost, avoids context bloat, or improves reliability, without pausing for a manual switch prompt. Changing the primary interactive session's model or invoking unconfigured external providers still requires host support and developer authorization.
+Agents may autonomously use configured runtime, subagent, MCP, or CLI delegation tools—including multi-pool routers and zero-token deterministic shell/build runners—when delegating reduces total token/quota cost, avoids context bloat, or improves reliability, without pausing for a manual switch prompt. Prefer a multi-pool router when moving work onto another provider's quota or a zero-token shell step, and the host's built-in subagents for same-provider fan-out. Changing the primary interactive session's model or invoking unconfigured external providers still requires host support and developer authorization.
 
 ## Keep routing cheap
 

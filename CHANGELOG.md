@@ -5,6 +5,12 @@ installed copy cannot be upgraded by a package manager. Record the installed
 version in that repository's handoff history, and consult this file when
 upgrading.
 
+## 2.3.1
+
+### Changed
+
+- `MODEL_ROUTING.md` delegation guidance now says which route fits (kept out of `AGENTS.md`, which is at its 5,000-character budget): a multi-pool runner for work moved onto another provider's quota or a zero-token shell step, the host's built-in subagents for same-provider fan-out.
+
 ## 2.3.0
 
 Makes delegation, model-routing, and multi-agent coordination rules fully tool-agnostic and adaptable across dynamic agent topologies (subagents, swarms, MCP/CLI task workers, and durable worktree branches) while optimizing token efficiency.
