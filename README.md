@@ -14,7 +14,7 @@ To use it elsewhere, see [Install in another repository](#install-in-another-rep
 
 ## Agent entry points
 
-`AGENTS.md` is the single source of the defaults. Everything else is a pointer to it, because tool-specific files take precedence over `AGENTS.md` in clients that read both — a pointer redirects to the one source instead of letting a stale copy win. The validator caps `AGENTS.md` at 8,000 characters and every shim at 600, and a test asserts each shim actually points at `AGENTS.md`.
+`AGENTS.md` is the single source of the defaults. Everything else is a pointer to it, because tool-specific files take precedence over `AGENTS.md` in clients that read both — a pointer redirects to the one source instead of letting a stale copy win. The validator caps `AGENTS.md` at 5,000 characters and every shim at 600, and a test asserts each shim actually points at `AGENTS.md`.
 
 | Path | Tool |
 |---|---|
@@ -37,13 +37,19 @@ To use it elsewhere, see [Install in another repository](#install-in-another-rep
 
 Targets may omit unused shims—only `AGENTS.md` is required. Removing an existing shim requires explicit authorization. Adding support for another tool is one short file pointing at `AGENTS.md`, plus its path in `ENTRYPOINT_LIMITS`.
 
-These files are discovered relative to the workspace a tool opens. An agent working in another repository will not normally scan this unrelated directory automatically. Either install the kit into that repository's root or configure the tool's global/user instructions to read this root `AGENTS.md`. This account's installed global pointers are listed in [IDE_GLOBAL_RULES.md](docs/IDE_GLOBAL_RULES.md). Verify each client with a small rule-following smoke task; unsupported or disabled conventions remain inert.
+These files are discovered relative to the workspace a tool opens. An agent working in another repository will not normally scan this unrelated directory automatically. Either install the kit into that repository's root or configure the tool's global/user instructions to read this root `AGENTS.md`. Keep machine-local overrides (such as local admin wrappers or personal paths) in machine-local or user-global files rather than this portable repository. Verify each client with a small rule-following smoke task; unsupported or disabled conventions remain inert.
 
 Record real discovery results in [PLATFORM_COMPATIBILITY.md](docs/handoffs/PLATFORM_COMPATIBILITY.md). Its live-client matrix distinguishes a registered filename from a tested integration without adding startup context.
 
 ## Install in another repository
 
-Copy everything **except**:
+Run the stdlib-only installer from this repository (copies only shipping files, skips this repo's history, renames default-branch skeletons, and omits unused shims if requested):
+
+```bash
+python scripts/install_kit.py /path/to/target-repo --default-branch main
+```
+
+Or install manually by copying everything **except**:
 
 ```text
 .git/                          this repository's own history

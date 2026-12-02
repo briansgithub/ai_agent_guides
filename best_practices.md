@@ -1,3 +1,3 @@
 # Qodo Entry Point
 
-Follow `AGENTS.md` as authoritative; do not preload playbooks. IDE context alone does not require a plan. Load `MULTI_AGENT.md` only for actual concurrent agents.
+Read `AGENTS.md` before taking action. Follow it as authoritative; load `docs/handoffs/` playbooks only when triggered.

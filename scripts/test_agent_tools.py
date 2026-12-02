@@ -26,6 +26,7 @@ sys.path.insert(0, str(SCRIPTS))
 
 import compact_check  # noqa: E402
 import context_probe  # noqa: E402
+import install_kit  # noqa: E402
 import validate_handoffs  # noqa: E402
 
 
@@ -180,6 +181,29 @@ class CompactCheckTests(TempDirCase):
             (self.tmp / f"{index:02d}.log").write_text("x", encoding="utf-8")
         compact_check.prune_logs(self.tmp, 3)
         self.assertEqual(len(list(self.tmp.glob("*.log"))), 3)
+
+    def test_regression_first_error_survives_trailing_noise(self) -> None:
+        script = (
+            "import sys; "
+            "print('header'); "
+            "print('ERROR: root cause at src/app.ts:42'); "
+            "[print('summary noise %d' % i) for i in range(200)]; "
+            "sys.exit(1)"
+        )
+        done = self.run_check("--name", "tsc", "--", sys.executable, "-c", script)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("ERROR: root cause at src/app.ts:42", done.stdout)
+        self.assertIn("summary noise 199", done.stdout)
+
+    def test_default_artifact_dir_avoids_basename_collisions(self) -> None:
+        a = self.tmp / "repo-a" / "app"
+        b = self.tmp / "repo-b" / "app"
+        a.mkdir(parents=True)
+        b.mkdir(parents=True)
+        self.assertNotEqual(
+            compact_check.default_artifact_dir(a),
+            compact_check.default_artifact_dir(b),
+        )
 
 
 class SizeRoutingTests(unittest.TestCase):
@@ -531,6 +555,13 @@ class PlaceholderTests(TempDirCase):
             self.placeholder_errors("main.md", "## Next action\n\nRun the migration.\n"), []
         )
 
+    def test_regression_code_generics_and_closing_tags_are_not_placeholders(self) -> None:
+        text = (
+            "## Next action\n\n"
+            "Fix `List<String>` and `Result<T, E>` serialization; wrap in `<details>` and `</details>`.\n"
+        )
+        self.assertEqual(self.placeholder_errors("main.md", text), [])
+
     def test_policy_syntax_and_fenced_examples_are_not_placeholders(self) -> None:
         """`<branch>` in command syntax and dated examples inside fences are
         documentation, not unfilled fields."""
@@ -570,6 +601,62 @@ class EndToEndTests(unittest.TestCase):
         )
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("TOTAL low", done.stdout)
+
+    def test_agents_md_stays_low_token_risk(self) -> None:
+        risk = context_probe.inspect_file(ROOT / "AGENTS.md")
+        self.assertEqual(
+            risk.risk,
+            "low",
+            f"AGENTS.md drifted into {risk.risk} risk ({risk.token_estimate} est. tokens)",
+        )
+
+    def test_docs_and_validator_agree_on_agents_budget(self) -> None:
+        limit = f"{validate_handoffs.ENTRYPOINT_LIMITS['AGENTS.md']:,}"
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        master = (ROOT / "docs" / "handoffs" / "MASTER_HANDOFF.md").read_text(encoding="utf-8")
+        self.assertIn(limit, readme)
+        self.assertIn(limit, master)
+
+    def test_append_only_normalizes_crlf(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            root = Path(tmpdir)
+            handoffs = root / "docs" / "handoffs"
+            handoffs.mkdir(parents=True)
+            hist = handoffs / "HISTORY.md"
+            hist.write_bytes(b"line 1\r\nline 2\r\nline 3\r\n")
+            errors: list[str] = []
+
+            def fake_git(_root: Path, *args: str) -> subprocess.CompletedProcess[str]:
+                if args[:2] == ("rev-parse", "--verify"):
+                    return subprocess.CompletedProcess(["git", *args], 0, stdout="abc\n", stderr="")
+                if args[:1] == ("show",):
+                    return subprocess.CompletedProcess(["git", *args], 0, stdout="line 1\nline 2\n", stderr="")
+                return subprocess.CompletedProcess(["git", *args], 1, stdout="", stderr="")
+
+            with mock.patch.object(validate_handoffs, "run_git", side_effect=fake_git):
+                validate_handoffs.validate_append_only(root, handoffs, [hist], "origin/main", errors)
+            self.assertEqual(errors, [])
+
+    def test_install_kit_copies_shipping_only_and_validates(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            target = Path(tmpdir) / "sample-repo"
+            install_kit.install(target, default_branch="develop", shims="CLAUDE.md,GEMINI.md")
+            self.assertTrue((target / "AGENTS.md").is_file())
+            self.assertTrue((target / "CLAUDE.md").is_file())
+            self.assertTrue((target / "GEMINI.md").is_file())
+            self.assertFalse((target / "QWEN.md").exists())
+            self.assertFalse((target / "file_purposes.md").exists())
+            self.assertFalse((target / "scripts" / "install_kit.py").exists())
+            self.assertFalse((target / "docs" / "handoffs" / "archive" / "chore").exists())
+            self.assertTrue((target / "docs" / "handoffs" / "develop.md").is_file())
+            self.assertTrue((target / "docs" / "handoffs" / "develop.history.md").is_file())
+            done = subprocess.run(
+                [sys.executable, str(target / "scripts" / "validate_handoffs.py"), "--quiet"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
 
 
 if __name__ == "__main__":
