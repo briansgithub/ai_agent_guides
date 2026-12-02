@@ -10,9 +10,9 @@ Load this only when a formal plan is requested or justified by `AGENTS.md`. Rout
 
 ## Optimize total work
 
-“Token-optimal” means the lowest expected **total** token use or cost that still meets the phase's quality and risk bar. Include retries, failed attempts, duplicated context, verification, handoff overhead, latency, and required tools—not merely the smallest model or cheapest input rate.
+“Token-optimal” means the lowest expected **total** token use or cost that still meets the phase's quality and risk bar. Include retries, failed attempts, duplicated context (such as coordinator pre-reading before delegating), accumulated conversation bloat, verification, handoff overhead, latency, and required tools—not merely the smallest model or cheapest input rate.
 
-Tag every phase or deliverable with one short route and reason. Combine adjacent phases that use the same route.
+Tag every phase or deliverable with one short route and reason. Combine adjacent phases that use the same route. Prefer fresh sessions or isolated workers over appending unrelated phases to a long accumulated conversation where re-reading history outweighs handoff cost.
 
 | Work shape | Default route |
 |---|---|
@@ -36,12 +36,13 @@ When a switch is warranted:
 
 If the current model is suitable, say so once and proceed without asking. If identity or alternatives are unknown, recommend a capability class; ask only when the uncertainty could materially change quality or cost. If the developer declines or no switch is available, record that decision once and continue when authorized—do not ask repeatedly.
 
-Agents may use host-native subagent or delegation tools already configured by the runtime (such as built-in read-only research, browser, or fast-model subagents). Changing the primary session's model or invoking unconfigured external models still requires host support and developer authorization.
+Agents may autonomously use configured runtime, subagent, MCP, or CLI delegation tools—including multi-pool routers and zero-token deterministic shell/build runners—when delegating reduces total token/quota cost, avoids context bloat, or improves reliability, without pausing for a manual switch prompt. Changing the primary interactive session's model or invoking unconfigured external providers still requires host support and developer authorization.
 
 ## Keep routing cheap
 
 - Use one short model tag per phase, not a separate essay or repeated comparison.
-- Prefer a lower reasoning setting on the same capable model before adding a cross-model handoff.
+- When delegating a self-contained phase to a workspace-capable worker, pass bounded scope and exit criteria directly without duplicating file reads on the coordinator.
+- Prefer a lower reasoning setting on the same capable model—or a fast delegated worker—before adding a manual human model-switch handoff.
 - Reuse standing routes in `REPOSITORY.md`; do not research model catalogs for every plan.
 - Verify current vendor documentation only when an exact recommendation is material. Model names, prices, limits, and availability are time-sensitive.
 - Put routing in a handoff only when an actual model transition or unresolved route affects the next agent.

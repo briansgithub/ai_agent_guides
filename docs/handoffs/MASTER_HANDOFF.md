@@ -27,9 +27,10 @@ Use the lightest tier that preserves reliable continuation:
 |---|---|---|
 | **Routine** | Localized, single-session work with no material decision, recovery, or coordination need | Git branch/commits only; no handoff, history, or index row |
 | **Durable** | Material, risky, decision-heavy, multi-phase, or likely multi-session work | Mirrored branch handoff/history plus active-index row |
-| **Concurrent** | Two or more agents are actively working in the repository | Durable records plus one sibling worktree per agent and explicit owned/no-go paths |
+| **Concurrent (ephemeral)** | Short-lived delegated workers (subagents, swarms, task-queue workers) managed by a coordinator/harness | Isolated external worktree, read-only sandbox, or disjoint owned paths; no handoff boilerplate unless escalated to multi-session |
+| **Concurrent (durable)** | Two or more independent multi-session or human-facing streams active in the repository | Durable records plus one external worktree per agent and explicit owned/no-go paths |
 
-Escalate from routine to durable as soon as a lasting decision, blocker, risky partial state, or session boundary makes resumption context valuable. Creating records late is valid; record the current durable state rather than reconstructing routine narration. Concurrency always uses the concurrent tier.
+Escalate from routine or ephemeral-concurrent to durable as soon as a lasting decision, blocker, risky partial state, or session boundary makes resumption context valuable. Creating records late is valid; record the current durable state rather than reconstructing routine narration. Parallel writing agents always isolate checkouts or owned paths.
 
 Do not create handoff records merely because a task has a branch, an IDE opened, an agent made a plan, or a small change received a follow-up prompt.
 
