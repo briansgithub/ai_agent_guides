@@ -54,7 +54,7 @@ Keep only information that would change a resuming agent's next action:
 - the latest meaningful validation checkpoint or relevant deferral;
 - worktree and path ownership when concurrent.
 
-Do not mirror current SHA, clean/dirty state, upstream tracking, ahead/behind counts, routine reads, or complete stash inventories. Include an identifier only when it is essential to recovery.
+Do not mirror current SHA, clean/dirty state, upstream tracking, ahead/behind counts, routine reads, or complete stash inventories in active handoffs. Record a point-in-time snapshot (dated branch, commit, dirty/untracked state, risks, next action) in a transition note or append-only history milestone only when recovery before a risky stash, consolidation, or removal depends on it.
 
 Update the active handoff once near the end of meaningful work, and only when its durable state changed. Update the index only for branch inventory, role, or merge order.
 

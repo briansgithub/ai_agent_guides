@@ -23,7 +23,7 @@ HISTORY_MAX_CHARACTERS = 12_000
 # win. All are optional — a repository deletes the shims it does not use.
 SHIM_LIMIT = 600
 ENTRYPOINT_LIMITS = {
-    "AGENTS.md": 8_000,
+    "AGENTS.md": 5_000,
     # Original five.
     "CLAUDE.md": SHIM_LIMIT,
     "GEMINI.md": SHIM_LIMIT,
@@ -73,8 +73,24 @@ MARKDOWN_LINK = re.compile(r"!?\[[^\]]*]\((?P<target>[^)]+)\)")
 HISTORY_SEGMENT = re.compile(r"^(?P<stem>.+)\.history(?:\.\d+)?\.md$")
 # Unfilled template text. Only applied to live branch records, and only after
 # fenced blocks and HTML comments are stripped, because policy documents use
-# `<branch>` and `<path>` legitimately as command syntax.
-PLACEHOLDER = re.compile(r"<[^<>\n]{2,}>|YYYY-MM-DD")
+# `<branch>` and `<path>` legitimately as command syntax. Exclude identifier-
+# prefixed generics (`List<String>`, `Result<T, E>`), closing HTML tags, and
+# standard inline HTML tags (`<details>`, `<summary>`, `<kbd>`, etc.).
+PLACEHOLDER = re.compile(r"(?<![A-Za-z0-9_])<(?!/)[^<>\n]{2,}>|YYYY-MM-DD")
+COMMON_HTML_TAGS = {
+    "<details>",
+    "<summary>",
+    "<kbd>",
+    "<code>",
+    "<pre>",
+    "<br>",
+    "<hr>",
+    "<sub>",
+    "<sup>",
+    "<ins>",
+    "<del>",
+    "<mark>",
+}
 FENCED_BLOCK = re.compile(r"^```.*?^```", re.MULTILINE | re.DOTALL)
 HTML_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
@@ -339,6 +355,16 @@ def report_parallel_state(
         for line in listing.stdout.splitlines():
             print(f"- worktree: {line}")
 
+    default_branch = "main"
+    repo_doc = handoffs / "REPOSITORY.md"
+    if repo_doc.is_file():
+        match = re.search(
+            r"Default branch:\s*`([^`]+)`",
+            repo_doc.read_text(encoding="utf-8", errors="replace"),
+        )
+        if match:
+            default_branch = match.group(1).strip()
+
     branches = run_git(
         root,
         "for-each-ref",
@@ -348,7 +374,7 @@ def report_parallel_state(
     if branches.returncode == 0:
         for line in branches.stdout.splitlines():
             name, upstream, track = (line.split("\t") + ["", ""])[:3]
-            if name == "main":
+            if name == default_branch:
                 continue
             if not upstream:
                 print(f"- warning: branch `{name}` has no upstream (push with -u to back up)")
@@ -411,7 +437,13 @@ def validate_no_placeholders(
         if path.name in POLICY_FILES or relative.as_posix() == "archive/README.md":
             continue
         text = strip_documentation(read_text(path, errors))
-        found = sorted({match.group(0) for match in PLACEHOLDER.finditer(text)})
+        found = sorted(
+            {
+                match.group(0)
+                for match in PLACEHOLDER.finditer(text)
+                if match.group(0).lower() not in COMMON_HTML_TAGS
+            }
+        )
         if found:
             shown = ", ".join(found[:4]) + ("..." if len(found) > 4 else "")
             errors.append(
@@ -448,8 +480,9 @@ def validate_append_only(
         previous = run_git(root, "show", f"{base_ref}:{relative}")
         if previous.returncode != 0:
             continue
-        current = read_text(path, errors)
-        if not current.startswith(previous.stdout):
+        current = read_text(path, errors).replace("\r\n", "\n")
+        previous_text = previous.stdout.replace("\r\n", "\n")
+        if not current.startswith(previous_text):
             errors.append(f"{relative}: append-only history changed or removed prior content")
 
 
@@ -513,7 +546,11 @@ def main() -> int:
     markdown_files = sorted(handoffs.rglob("*.md"))
     validate_entrypoint_sizes(root, errors)
     validate_sizes(handoffs, markdown_files, errors)
-    validate_links(markdown_files + [root / "AGENTS.md"], errors)
+    link_targets = list(markdown_files) + [root / "AGENTS.md"]
+    for extra in (root / "README.md", root / "file_purposes.md"):
+        if extra.is_file():
+            link_targets.append(extra)
+    validate_links(link_targets, errors)
     entries = parse_index(handoffs, errors)
     validate_active_pairs(
         root,

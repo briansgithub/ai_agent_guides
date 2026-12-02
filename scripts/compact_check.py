@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -13,6 +15,11 @@ import time
 from collections import deque
 from datetime import datetime
 from pathlib import Path
+
+ERROR_HINT = re.compile(
+    r"\b(error|failed|failure|exception|traceback|assertionerror|fatal|panic)\b",
+    re.IGNORECASE,
+)
 
 
 def positive_integer(value: str) -> int:
@@ -51,6 +58,92 @@ def tail_lines(path: Path, count: int, max_characters: int) -> tuple[list[str], 
     return selected, truncated
 
 
+def bound_forward(lines: list[str], max_characters: int) -> tuple[list[str], bool]:
+    selected: list[str] = []
+    remaining = max_characters
+    truncated = False
+    for line in lines:
+        cost = len(line) + 1
+        if cost <= remaining:
+            selected.append(line)
+            remaining -= cost
+            continue
+        truncated = True
+        if remaining > 16:
+            selected.append(line[: remaining - 4] + "...")
+        break
+    return selected, truncated
+
+
+def excerpt_failure(
+    path: Path, head_count: int, tail_count: int, max_characters: int
+) -> tuple[list[str], bool]:
+    """Return bounded head/first-error context plus tail so root causes survive."""
+    head: list[str] = []
+    first_error: list[str] = []
+    first_error_start: int | None = None
+    tail: deque[tuple[int, str]] = deque(maxlen=tail_count)
+    total_lines = 0
+    with path.open("r", encoding="utf-8", errors="replace") as stream:
+        for index, raw in enumerate(stream, start=1):
+            total_lines = index
+            line = raw.rstrip("\r\n")
+            if index <= head_count:
+                head.append(line)
+            if first_error_start is None and index > head_count and ERROR_HINT.search(line):
+                first_error_start = index
+            if first_error_start is not None and len(first_error) < head_count:
+                first_error.append(line)
+            tail.append((index, line))
+
+    if total_lines <= head_count + tail_count:
+        all_lines = list(head)
+        for index, line in tail:
+            if index > len(head):
+                all_lines.append(line)
+        bounded, truncated = bound_forward(all_lines, max_characters)
+        return bounded, truncated
+
+    # Prefer the first error block when the first error appears after the header;
+    # otherwise keep the opening lines.
+    lead_source = first_error if first_error else head
+    lead_budget = max(200, int(max_characters * 0.40))
+    lead_lines, lead_truncated = bound_forward(lead_source, lead_budget)
+    lead_used = sum(len(line) + 1 for line in lead_lines)
+    tail_budget = max(200, max_characters - lead_used - 48)
+
+    tail_selected: list[str] = []
+    remaining = tail_budget
+    tail_truncated = False
+    for _index, line in reversed(tail):
+        cost = len(line) + 1
+        if cost <= remaining:
+            tail_selected.append(line)
+            remaining -= cost
+            continue
+        tail_truncated = True
+        if remaining > 16:
+            tail_selected.append("..." + line[-(remaining - 4) :])
+        break
+    tail_selected.reverse()
+
+    marker = (
+        f"--- ... first error around line {first_error_start}; middle omitted ({total_lines} total lines) ... ---"
+        if first_error_start is not None
+        else f"--- ... middle omitted ({total_lines} total lines) ... ---"
+    )
+    return [*lead_lines, marker, *tail_selected], True
+
+
+def default_artifact_dir(working_directory: Path) -> Path:
+    digest = hashlib.sha256(str(working_directory.resolve()).encode("utf-8")).hexdigest()[:8]
+    return (
+        Path(tempfile.gettempdir())
+        / "ai-agent-checks"
+        / f"{safe_name(working_directory.name)}-{digest}"
+    )
+
+
 def relative_or_absolute(path: Path, base: Path) -> str:
     try:
         return str(path.resolve().relative_to(base.resolve()))
@@ -63,6 +156,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--name", default="check", help="short label used in summaries and log names")
     parser.add_argument("--cwd", default=".", help="working directory for the command")
     parser.add_argument("--artifact-dir", help="failure-log directory (default: system temporary directory)")
+    parser.add_argument("--head-lines", type=positive_integer, default=15)
     parser.add_argument("--failure-lines", type=positive_integer, default=40)
     parser.add_argument("--failure-characters", type=positive_integer, default=8_000)
     parser.add_argument("--timeout-seconds", type=positive_integer)
@@ -125,11 +219,7 @@ def main() -> int:
         if not artifact_directory.is_absolute():
             artifact_directory = working_directory / artifact_directory
     else:
-        artifact_directory = (
-            Path(tempfile.gettempdir())
-            / "ai-agent-checks"
-            / safe_name(working_directory.name)
-        )
+        artifact_directory = default_artifact_dir(working_directory)
     artifact_directory.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     log_path = artifact_directory / f"{stamp}-{safe_name(args.name)}.log"
@@ -192,10 +282,12 @@ def main() -> int:
     reason = "timeout" if timed_out else "launch error" if launch_error else f"exit {return_code}"
     print(f"FAIL {args.name} ({reason}, {elapsed:.1f}s)")
     print(f"Full log: {shown_path}")
-    recent, truncated = tail_lines(log_path, args.failure_lines, args.failure_characters)
+    recent, truncated = excerpt_failure(
+        log_path, args.head_lines, args.failure_lines, args.failure_characters
+    )
     print(
-        f"--- bounded failure tail: up to {args.failure_lines} lines / "
-        f"{args.failure_characters:,} characters ---"
+        f"--- bounded failure excerpt: up to {args.head_lines} head/error + "
+        f"{args.failure_lines} tail lines / {args.failure_characters:,} characters ---"
     )
     if truncated:
         print("--- earlier or oversized output omitted; inspect the log selectively if needed ---")

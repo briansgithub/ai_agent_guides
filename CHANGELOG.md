@@ -5,10 +5,15 @@ installed copy cannot be upgraded by a package manager. Record the installed
 version in that repository's handoff history, and consult this file when
 upgrading.
 
-## Unreleased
+## 2.2.0
+
+Restores portability, compliance-friendly `AGENTS.md` structure, and passing self-validation; resolves cross-file rule contradictions; upgrades all three tools and adds a stdlib installer.
 
 ### Added
 
+- `scripts/install_kit.py`: stdlib-only installer that copies only shipping kit files into a target repository, renames default-branch skeletons, and resets the active index and close ledger cleanly.
+- Hard-invariant tier in `AGENTS.md` covering portable blocked-step reporting, honest verification (no assertion weakening/skipping), native-tool/host-shell discipline, and concise output calibration.
+- Regression tests covering cross-doc `AGENTS.md` budget consistency, code generics in `--installed` handoffs, head+tail failure excerpts, collision-free `compact_check.py` temp directories, CRLF normalization in `validate_append_only`, `context_probe.py` fast-path/skips, and `AGENTS.md` low-risk token budget.
 - Pointer shims for Grok: `.grok/rules/agents.md` for xAI Grok CLI/Build, and
   `.grok/GROK.md` for community grok-cli. Cursor Grok already used the existing
   `.cursor/rules/` pointer; official Grok also discovers `AGENTS.md`.
@@ -37,6 +42,10 @@ upgrading.
 
 ### Changed
 
+- Restored the 5,000-character `AGENTS.md` budget (bringing `AGENTS.md` back to `low` token risk), restructured it into an explicit 3-tier hierarchy (Hard Invariants, Work & Context, Git & Verification, On-Demand Routing Table), removed machine-local BigBoy config and `docs/IDE_GLOBAL_RULES.md`, and moved low-frequency Git/PR/release/file-classification checklists into `docs/handoffs/GIT_WORKFLOW.md`.
+- Resolved contradictions across `AGENTS.md`, `GIT_WORKFLOW.md`, `MASTER_HANDOFF.md`, and `MODEL_ROUTING.md` (`amend`/`reset`/`revert` gating, transient Git state vs. point-in-time transition snapshots, read-only `git status`, opt-in teaching vs. operational questions, and host-native subagent delegation).
+- Updated `CLAUDE.md` to use native `@AGENTS.md` include syntax and tightened plain-text shims to an explicit imperative read directive.
+- Upgraded `compact_check.py` (head/first-error + tail failure output, path-hashed temp log directory), `context_probe.py` (fast ASCII counting, expanded `DEFAULT_SKIPS`, `--number` on by default), and `validate_handoffs.py` (code-generic-safe `PLACEHOLDER` check, CRLF normalization in `validate_append_only`, non-hardcoded default branch in `report_parallel_state`, broader link validation).
 - `MASTER_HANDOFF.md` is now a compact lifecycle router instead of repeating the
   context, validation, Git, model, and concurrency policies it links to.
 - The multi-agent startup flow now fetches and inspects the base, then requires

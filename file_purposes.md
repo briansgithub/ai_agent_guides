@@ -86,8 +86,9 @@ If `python` is not on PATH, use `python3` (most Linux/macOS) or `py` (Windows).
 |---|---|---|
 | `scripts/validate_handoffs.py` | Structural validator: required files, size budgets, links, active/archive pairs, and append-only histories. `--installed` rejects live placeholders; `--require-current-handoff` enforces durable/concurrent branch records. | yes |
 | `scripts/context_probe.py` | Size and token-risk preflight for generated or unfamiliar artifacts, plus bounded recency-first retrieval (`tail`, `chunk`). Estimates calibrated against measured tokenizer output. | yes |
-| `scripts/compact_check.py` | Runs one check while keeping full logs off the AI context path: bounded failure tail to the agent, complete log on disk. `--shell` for pipelines and wrapper scripts. | yes |
-| `scripts/test_agent_tools.py` | Standard-library tests for all three tools, with a regression case per fixed defect. | yes |
+| `scripts/compact_check.py` | Runs one check while keeping full logs off the AI context path: bounded head/first-error + tail to the agent, complete log on disk. `--shell` for pipelines and wrapper scripts. | yes |
+| `scripts/install_kit.py` | Stdlib-only installer/upgrader that copies shipping files into a target repository without leaking this repository's branch records. | no |
+| `scripts/test_agent_tools.py` | Standard-library tests for the kit tools, with a regression case per fixed defect. | yes |
 
 ## Distribution and repository metadata
 
@@ -96,6 +97,8 @@ If `python` is not on PATH, use `python3` (most Linux/macOS) or `py` (Windows).
 | `README.md` | What this repository is, the agent entry-point matrix, install instructions, tool usage. | yes |
 | `VERSION` | Installed kit version. Record it in the target's handoff history so an upgrade knows what it replaces. | yes |
 | `CHANGELOG.md` | What changed between versions and what an upgrade must reconcile. | yes |
+| `LICENSE` | MIT license for this repository. | **no** |
+| `.mailmap` | Author identity presentation map for this repository. | **no** |
 | `.gitignore` | Keeps tool bytecode and agent-local settings out of the tree. Merge into any existing one. | yes |
 | `.github/workflows/handoff-validation.yml` | Runs the tool tests and the structural validator on Linux and Windows. | yes |
 | `file_purposes.md` | This file — documentation about this repository. | **no** |

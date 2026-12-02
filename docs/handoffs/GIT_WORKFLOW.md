@@ -11,9 +11,9 @@ Follow these defaults unless the user's current request or a narrower repository
 
 ## 2. Branch by default
 
-1. Keep the default branch for integration. Start new features on `feature/<purpose>`, fixes on `fix/<purpose>`, and maintenance on `chore/<purpose>` unless the repository defines another pattern.
+1. Keep the default branch for integration. Start new features on `feature/<purpose>`, fixes on `fix/<purpose>`, and maintenance on `chore/<purpose>` unless the repository defines another pattern. In repositories without `REPOSITORY.md` where the user is actively working on `main` (or `main` already has dirty WIP), respect the active branch or ask before switching away from dirty work.
 2. Use one branch for one coherent purpose. Create a new branch autonomously when starting distinct work; do not mix unrelated changes to avoid another branch.
-3. Start from the correct base. Prefer `git fetch` plus inspection over an implicit merge/rebase from `git pull`; integrating remote changes still follows repository authorization rules.
+3. Start from the correct base. Distinguish local branches, remote-tracking refs, and actual remote branches: run `git fetch` and inspect upstream/divergence before drawing conclusions about the server or integrating remote changes. Rejected pushes signal other work, not barriers to bypass.
 4. Use a separate sibling worktree for concurrent agents. Never switch or repurpose another agent's branch or dirty checkout.
 
 ## 3. Stage narrowly
@@ -46,12 +46,25 @@ A normal new commit is the explicit exception: it appends history and is autonom
 
 ## 6. Integrate and recover safely
 
-1. Resolve conflicts deliberately; never choose “ours” or “theirs” across the repository merely to make a merge pass. Re-run affected checks.
-2. Prefer additional corrective commits over rewriting published history.
-3. Before any authorized cleanup, verify the feature tip is reachable from the intended default branch and that no dirty or unique work remains.
-4. Keep a pushed-but-unmerged branch. Deletion is a separate authorized action, never an automatic consequence of completion or push.
+1. Choose integration by ownership and history shape: merges are not inherently mistakes; rebase only unpublished private work when authorized; squash logical changes without erasing valuable steps; analyze dependencies and duplicate patches before cherry-picking. Explain history-shape tradeoffs when they affect collaboration.
+2. Resolve conflicts deliberately; never choose “ours” or “theirs” across the repository merely to make a merge pass. Re-run affected checks.
+3. Prefer additional corrective commits over rewriting published history. When history changes are explicitly authorized, amend/reset only private unpublished work and revert shared commits; unstage while preserving working content.
+4. Force-pushing shared branches, rebasing shared commits, or overwriting remote history requires explicit authorization, current remote verification, a recovery plan, and collaborator coordination.
+5. Before any authorized cleanup, verify the feature tip is reachable from the intended default branch and that no dirty or unique work remains.
+6. Keep a pushed-but-unmerged branch. Deletion is a separate authorized action, never an automatic consequence of completion or push.
+7. Recommend repo-wide history rewriting only as a coordinated last-resort migration: define the problem, measure benefit, inventory paths/renames, branches, tags, PRs, releases, forks, caches, worktrees, and clones; preserve a recovery copy, rehearse in an isolated clone, verify, and give explicit instructions so old clones do not reintroduce old history. Prevent non-sensitive bloat forward unless measured costs justify disruption.
+8. Distinguish author from committer; confirm identity ownership before consolidating identities, and prefer `.mailmap` for presentation.
 
-## 7. Clean temporary artifacts with confirmation
+## 7. Files, ignores, secrets, PRs, and releases
+
+1. **Tracking classification:** Source, tests, schemas, migrations, build definitions, lockfiles, intentional fixtures, config examples, and maintained tools normally belong in Git; installed dependencies, caches, build products, local databases, process state, ordinary logs, diagnostic exports, credentials, and machine-local settings normally do not.
+2. **Generated files and large datasets:** Establish producers, consumers, authority, reproducibility, update frequency, licensing, reviewability, and offline needs before adding or removing. Names like `temp`, `trash`, `archive`, `generated`, or `debug` never prove disposability.
+3. **Ignores and untracking:** `.gitignore` prevents accidental untracked selection; it does not untrack tracked files or erase history. Before making tracked content local-only, confirm producers/consumers and clean-checkout behavior, add precise ignores (never broad patterns hiding source/fixtures/config), and validate.
+4. **Secret exposure:** Never expose secrets in prompts, logs, tool output, issues/comments, commit messages, shell history, or commands. Treat possibly committed credentials as exposed; direct revocation/rotation before history cleanup without repeating secret values. Removal or ignores prevent recurrence, not prior exposure.
+5. **PRs:** Make PRs testable proposals covering problem, behavior, validation, and risks. Review actual diffs, update descriptions with scope, and validate the exact proposed revision. Workflow files do not prove host branch protection or required-check settings.
+6. **Releases:** Link releases to immutable source, artifact/build, checks, platform, distribution event, and stable release ref. Branch names and build numbers alone are incomplete provenance.
+
+## 8. Clean temporary artifacts with confirmation
 
 A request such as “clean up” authorizes a bounded inventory and recommendation, not deletion. Find candidates locally, group them by purpose, and ask for confirmation before deleting anything. A matching `REPOSITORY.md` cleanup grant may supply that confirmation in advance, but the inventory, target recheck, durable note, and validation below still apply.
 

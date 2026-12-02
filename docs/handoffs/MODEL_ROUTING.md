@@ -4,7 +4,7 @@ Load this only when a formal plan is requested or justified by `AGENTS.md`. Rout
 
 ## Identify the current route
 
-- State `Runtime: <provider> / <model> / <reasoning or profile>` from system or host metadata. Use `unknown` for any field the runtime does not expose; never infer identity from writing style, filenames, or memory.
+- When proposing a switch or when routing metadata is requested, state `Runtime: <provider> / <model> / <reasoning or profile>` from system or host metadata. Use `unknown` for any field the runtime does not expose; never infer identity from writing style, filenames, or memory. (If the current model is suitable and no switch is proposed, omit `Runtime: unknown` boilerplate.)
 - Treat the IDE or agent host separately from the model provider. A model running in an IDE does not necessarily belong to that IDE's vendor.
 - Use a standing model map in `REPOSITORY.md` when present. Otherwise use capability classes below. Do not invent availability, access, pricing, context limits, or tool support.
 
@@ -36,7 +36,7 @@ When a switch is warranted:
 
 If the current model is suitable, say so once and proceed without asking. If identity or alternatives are unknown, recommend a capability class; ask only when the uncertainty could materially change quality or cost. If the developer declines or no switch is available, record that decision once and continue when authorized—do not ask repeatedly.
 
-Agents must not switch, delegate, or start another model unless the host supports it and the developer has authorized it.
+Agents may use host-native subagent or delegation tools already configured by the runtime (such as built-in read-only research, browser, or fast-model subagents). Changing the primary session's model or invoking unconfigured external models still requires host support and developer authorization.
 
 ## Keep routing cheap
 

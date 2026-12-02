@@ -38,7 +38,20 @@ WIDE_DIVISOR_ESTIMATE = 1.1
 WIDE_DIVISOR_LOW = 1.45
 WIDE_DIVISOR_HIGH = 0.95
 
-DEFAULT_SKIPS = {".git", ".agent-artifacts", "__pycache__", "node_modules"}
+DEFAULT_SKIPS = {
+    ".git",
+    ".agent-artifacts",
+    "__pycache__",
+    "node_modules",
+    ".venv",
+    "venv",
+    "dist",
+    "build",
+    "target",
+    ".gradle",
+    ".next",
+    ".pytest_cache",
+}
 
 
 @dataclass
@@ -117,7 +130,10 @@ def inspect_file(path: Path) -> FileRisk:
     with path.open("r", encoding="utf-8", errors="replace", newline="") as stream:
         while chunk := stream.read(READ_CHUNK):
             characters += len(chunk)
-            ascii_count = sum(ord(character) < 128 for character in chunk)
+            if chunk.isascii():
+                ascii_count = len(chunk)
+            else:
+                ascii_count = len(chunk.encode("ascii", "ignore"))
             ascii_characters += ascii_count
             non_ascii_characters += len(chunk) - ascii_count
             newlines += chunk.count("\n")
@@ -352,7 +368,12 @@ def build_parser() -> argparse.ArgumentParser:
     tail.add_argument("--lines", type=positive_integer, default=120)
     tail.add_argument("--header-lines", type=int, default=0)
     tail.add_argument("--max-characters", type=positive_integer, default=12_000)
-    tail.add_argument("--number", action="store_true", help="include line numbers")
+    tail.add_argument(
+        "--number",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="include line numbers (default: on; pass --no-number to omit)",
+    )
     tail.set_defaults(handler=run_tail)
 
     chunk = commands.add_parser("chunk", help="page backward from an inclusive line number")
@@ -360,7 +381,12 @@ def build_parser() -> argparse.ArgumentParser:
     chunk.add_argument("--end-line", type=positive_integer, required=True)
     chunk.add_argument("--lines", type=positive_integer, default=120)
     chunk.add_argument("--max-characters", type=positive_integer, default=12_000)
-    chunk.add_argument("--number", action="store_true", help="include line numbers")
+    chunk.add_argument(
+        "--number",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="include line numbers (default: on; pass --no-number to omit)",
+    )
     chunk.set_defaults(handler=run_chunk)
     return parser
 
