@@ -1,6 +1,0 @@
----
-description: Apply repository agent defaults
-alwaysApply: true
----
-
-Read `AGENTS.md` before taking action. Follow it as authoritative; load `docs/handoffs/` playbooks only when triggered.

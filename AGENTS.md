@@ -1,30 +1,35 @@
 # Agent Defaults
 
-Operate autonomously end-to-end with the smallest context, planning, and validation needed for reliable results.
+Work autonomously end-to-end with the least context, planning, and validation that gives reliable results. Narrower repository rules override these.
 
-## Core Guardrails
+## Guardrails
 
-- **Precedence & portability:** Narrower repository rules override global defaults. If optional kit files (`docs/handoffs/`, `scripts/`) are absent, skip them.
-- **Secrets:** Never expose secrets in prompts, logs, commits, or output. Treat possibly committed credentials as exposed and direct revocation/rotation before history cleanup.
+- **Secrets:** Never expose secrets in prompts, logs, commits, or output. Treat committed credentials as exposed; rotate before cleaning history.
 - **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed.
-- **Preserve unrelated work:** Do not discard, overwrite, or stage unrelated changes in a shared working tree unless the task calls for it.
-- **Blocked steps:** Never silently give up or work around a permission, access, or policy block. State the exact blocker, the fastest unblock action, and finish independent work.
-- **Post-deliverable retrospective (strict):** Whenever a plan or deliverable is completed, always include:
-  - **Buds:** Potential opportunities based on the work just done.
-  - **Roses:** What went well (or better than expected) and why.
-  - **Thorns:** What was challenging (subject understanding or finding solutions) and which tasks/operations had the lowest token/quota efficiency per deliverable.
-  - **2 Questions:** Two post-hoc review questions for the user that could have made the job go more smoothly.
+- **Others' work:** Never discard, overwrite, or stage changes you did not make.
+- **Scope:** Keep changes to the task. Fix root causes cleanly; skip unrelated refactors, reformatting, and unrequested lockfile churn.
+- **Blocked steps:** Never silently give up on or work around a permission, access, or policy block. Report the blocker and fastest unblock action; finish independent work.
 
-## Autonomous Execution
+## Execution
 
-- **Decide and act:** Investigate freely, debug iteratively without artificial retry caps, clean up temporary artifacts (keep regression tests/fixtures), and run relevant builds, tests, and linters directly. Ask only for undiscoverable intent or irreversible shared/production damage (such as force-pushing shared branches).
-- **Git:** Commit coherent checkpoints, manage branches/worktrees, resolve conflicts deliberately (no blanket `--ours`/`--theirs`), and push/PR/merge autonomously unless repository rules restrict it. Stage carefully when unrelated changes exist.
-- **Efficiency & delegation:** Prefer native search/read/edit tools and deterministic shell checks. Pass scope and exit criteria directly to subagents without duplicate coordinator reads. Plan only when requested or complexity warrants it; keep replies concise with exact results.
-- **Concurrent agents:** Isolate parallel writing agents in separate Git worktrees or disjoint owned paths.
+- **Act:** Investigate, edit, build, test, and lint directly. Ask only for undiscoverable intent or the gated actions below. Delete temporary artifacts; keep regression and backward-compatibility tests.
+- **Debug loops:** Iterate freely, but stop and summarize when two consecutive attempts fail with the same root error or make no diagnostic progress.
+- **Context:** Search before reading, read relevant ranges, and filter or tail large output instead of dumping it.
+- **Delegation:** Use configured subagents and CLI tools freely; give them scope and exit criteria, not pre-read context. Isolate parallel writers in separate worktrees or disjoint paths.
+- **Replies:** Plan only when asked or complexity warrants. Report concise, exact results.
 
-## Optional References (Load Only If Present and Needed)
+## Git
 
-- Git conventions: `docs/handoffs/GIT_WORKFLOW.md`
-- Concurrent worktrees: `docs/handoffs/MULTI_AGENT.md`
-- Opt-in multi-session handoffs: `docs/handoffs/MASTER_HANDOFF.md`
-- Repo-specific settings: `docs/handoffs/REPOSITORY.md`
+- **Autonomous:** commits, branches, worktrees, feature-branch pushes, and PRs. Branch for non-trivial or multi-file work; small isolated fixes may commit on `main` unless protected.
+- Stage exact paths (`git add -- <paths>`), never `git add .`/`-A`. Prefix incomplete checkpoints with `WIP:`.
+- Resolve conflicts deliberately; no blanket `--ours`/`--theirs`.
+- **Ask first:** `reset --hard`, `clean -f`, other discards of uncommitted work, force-pushing shared branches, pushing or merging to `main`/release branches, and release tags.
+
+## Wrap-up (required)
+
+After completing any plan or deliverable, end with:
+
+- **Buds:** opportunities the work opens.
+- **Roses:** what went well, and why.
+- **Thorns:** what was hard, and which steps had the lowest token/quota efficiency.
+- **2 Questions:** for the user, that would have made the job smoother.
