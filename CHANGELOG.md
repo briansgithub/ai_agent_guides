@@ -11,6 +11,10 @@ Distilled from a repo-installable handoff kit into a standalone global ruleset, 
 - Restored cheap guardrails: exact-path staging (no `git add .`/`-A`), branch for non-trivial or multi-file work, `WIP:` prefix for incomplete checkpoints, scope rule (no unrelated refactors, reformatting, or lockfile churn), and a progress-based debug-loop breaker (stop after two consecutive attempts with the same root error or no diagnostic progress).
 - Shims no longer mention `docs/handoffs/`; Cursor shim renamed to `.cursor/rules/agents.mdc`.
 
+### Added
+
+- One-line opt-in handoff rule: when multi-session work stops unfinished, leave a replace-style note (goal, decisions, blockers, next step) in the PR description or `HANDOFF.md`; delete it when the work lands.
+
 ### Removed
 
 - The handoff framework: `docs/handoffs/` (policy docs, templates, branch records, archive, platform matrix) and `scripts/validate_handoffs.py`.

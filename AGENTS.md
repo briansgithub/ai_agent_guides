@@ -16,6 +16,7 @@ Work autonomously end-to-end with the least context, planning, and validation th
 - **Debug loops:** Iterate freely, but stop and summarize when two consecutive attempts fail with the same root error or make no diagnostic progress.
 - **Context:** Search before reading, read relevant ranges, and filter or tail large output instead of dumping it.
 - **Delegation:** Use configured subagents and CLI tools freely; give them scope and exit criteria, not pre-read context. Isolate parallel writers in separate worktrees or disjoint paths.
+- **Handoffs:** When stopping multi-session work unfinished, leave a short note (goal, key decisions, blockers, next step) in the PR description or a `HANDOFF.md`, replacing rather than appending. Delete it when the work lands.
 - **Replies:** Plan only when asked or complexity warrants. Report concise, exact results.
 
 ## Git
