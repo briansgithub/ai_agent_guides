@@ -20,10 +20,10 @@ Work autonomously end-to-end with the least context, planning, and validation th
 
 ## Git
 
-- **Autonomous:** commits, branches, worktrees, feature-branch pushes, and PRs. Branch for non-trivial or multi-file work; small isolated fixes may commit on `main` unless protected.
+- **Autonomous:** commits, branches, worktrees, pushes, PRs, and merges (including to `main`). Branch for non-trivial or multi-file work; small isolated fixes may commit on `main` unless protected.
 - Stage exact paths (`git add -- <paths>`), never `git add .`/`-A`. Prefix incomplete checkpoints with `WIP:`.
 - Resolve conflicts deliberately; no blanket `--ours`/`--theirs`.
-- **Ask first:** `reset --hard`, `clean -f`, other discards of uncommitted work, force-pushing shared branches, pushing or merging to `main`/release branches, and release tags.
+- **Ask first:** `reset --hard`, `clean -f`, other discards of uncommitted work, force-pushing shared branches, and release tags.
 
 ## Wrap-up (required)
 

@@ -5,7 +5,7 @@ A small, portable `AGENTS.md` ruleset for coding agents (Claude, Codex, Gemini, 
 ## Design
 
 - **Small on purpose.** Every line is loaded into every session, so `AGENTS.md` stays under 3,000 characters of invariants. Shorter rulesets are followed more reliably.
-- **High autonomy, cheap guardrails.** Agents act without routine approval but keep secrets, honest verification, scope, exact-path staging, a progress-based debug-loop breaker, and an ask-first gate for destructive or `main`/release Git actions.
+- **High autonomy, cheap guardrails.** Agents act without routine approval but keep secrets, honest verification, scope, exact-path staging, a progress-based debug-loop breaker, and an ask-first gate for destructive Git actions and release tags.
 - **One source.** Tool-specific files override `AGENTS.md` in clients that read both, so each shim only points at it and never restates rules.
 
 ## Use

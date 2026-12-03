@@ -7,7 +7,7 @@ Distilled from a repo-installable handoff kit into a standalone global ruleset, 
 ### Changed
 
 - `AGENTS.md` rewritten to ~2,500 characters of invariants with no references to kit files.
-- Git: local ops, feature-branch pushes, and PRs stay autonomous; `reset --hard`, `clean -f`, discarding uncommitted work, force-pushing shared branches, pushing/merging to `main`/release branches, and release tags now require asking.
+- Git: local ops, pushes, PRs, and merges (including to `main`) stay autonomous; `reset --hard`, `clean -f`, discarding uncommitted work, force-pushing shared branches, and release tags require asking.
 - Restored cheap guardrails: exact-path staging (no `git add .`/`-A`), branch for non-trivial or multi-file work, `WIP:` prefix for incomplete checkpoints, scope rule (no unrelated refactors, reformatting, or lockfile churn), and a progress-based debug-loop breaker (stop after two consecutive attempts with the same root error or no diagnostic progress).
 - Shims no longer mention `docs/handoffs/`; Cursor shim renamed to `.cursor/rules/agents.mdc`.
 
