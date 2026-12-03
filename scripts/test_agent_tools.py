@@ -330,51 +330,31 @@ class ShimConsistencyTests(unittest.TestCase):
             "AGENTS.md is shim-sized; the rules may have been moved out of it",
         )
 
-    def test_agents_md_routes_formal_plans_to_model_policy(self) -> None:
-        agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
-        self.assertIn("MODEL_ROUTING.md", agents)
-        self.assertIn("runtime model", agents)
-
-    def test_agents_md_routes_git_work_to_commit_policy(self) -> None:
+    def test_agents_md_preserves_core_guardrails_and_autonomy(self) -> None:
         agents = (ROOT / "AGENTS.md").read_text(encoding="utf-8")
         self.assertIn("GIT_WORKFLOW.md", agents)
-        self.assertIn("autonomously commit", agents)
-        self.assertIn("explicit authorization", agents)
+        self.assertIn("Secrets", agents)
+        self.assertIn("Honest verification", agents)
+        self.assertIn("autonomously", agents)
 
-    def test_git_policy_preserves_commit_and_destructive_boundaries(self) -> None:
-        policy = (ROOT / "docs" / "handoffs" / "GIT_WORKFLOW.md").read_text(
-            encoding="utf-8"
-        )
-        self.assertIn("standing-authorized", policy)
-        for operation in ("git clean", "git branch -d/-D", "commit --amend", "rebase"):
-            self.assertIn(operation, policy)
-        self.assertIn("explicit authorization", policy)
-
-    def test_git_policy_requires_confirmed_cleanup_and_retains_regressions(self) -> None:
+    def test_git_policy_keeps_autonomy_and_core_guardrails(self) -> None:
         policy = (ROOT / "docs" / "handoffs" / "GIT_WORKFLOW.md").read_text(
             encoding="utf-8"
         )
         for phrase in (
-            "authorizes a bounded inventory and recommendation, not deletion",
-            "ask for confirmation",
-            "Keep tests, fixtures, snapshots, scripts, and baselines",
-            "backward compatibility",
-            "original purpose",
-            "durable note",
+            "Everyday Operations (Autonomous)",
+            "Retain regression tests",
+            "force-pushing",
+            "blanket `--ours`/`--theirs`",
+            "secrets",
         ):
             self.assertIn(phrase, policy)
 
-    def test_repository_policy_supports_exact_standing_grants(self) -> None:
+    def test_repository_policy_keeps_validation_profile(self) -> None:
         policy = (ROOT / "docs" / "handoffs" / "REPOSITORY.md").read_text(
             encoding="utf-8"
         )
-        for phrase in (
-            "Standing permission profile",
-            "Missing, example, expired, or ambiguous entries mean **ask**",
-            "push-task-branch",
-            "cleanup-untracked",
-            "force pushes",
-        ):
+        for phrase in ("Validation Profile", "Default branch:", "Worktree layout:"):
             self.assertIn(phrase, policy)
 
 

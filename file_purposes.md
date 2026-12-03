@@ -39,19 +39,19 @@ win. Each is capped at 600 characters, and a test asserts it points at `AGENTS.m
 | `best_practices.md` | Qodo | yes |
 | `QWEN.md`, `AGENT.md`, `.trae/rules/project_rules.md`, `.idx/airules.md`, `.kilocode/rules/agents.md` | Qwen, Amp, Trae, Firebase Studio, Kilo | yes |
 
-Targets may omit unused shims; deleting one from an existing repository requires explicit authorization.
+Targets may omit or remove unused shims.
 
 ## On-demand policy documents
 
-Routed to from `AGENTS.md` only when relevant; never startup reading.
+Optional references loaded only when needed; never startup reading.
 
 | Path | Purpose | Ships |
 |---|---|---|
-| `docs/handoffs/MASTER_HANDOFF.md` | Compact lifecycle reference for choosing routine/durable/concurrent tiers and managing durable records through archive/recovery. | yes |
-| `docs/handoffs/REPOSITORY.md` | Repository-specific configuration: workflow tier defaults, exact standing permission grants, check profile, and toolchain notes. Installers customize this first. | yes |
-| `docs/handoffs/MULTI_AGENT.md` | Git worktree isolation for genuinely concurrent agents. Toolchain-neutral. | yes |
-| `docs/handoffs/MODEL_ROUTING.md` | Formal-plan model routing: runtime identity, capability classes, total-token optimization, and the developer switch gate. | yes |
-| `docs/handoffs/GIT_WORKFLOW.md` | Default Git practices: narrow branches, exact staging, autonomous checkpoint commits, confirmed temporary-artifact cleanup, regression-test retention, and destructive-action gates. | yes |
+| `docs/handoffs/MASTER_HANDOFF.md` | Opt-in multi-session handoff lifecycle and validation budgets. | yes |
+| `docs/handoffs/REPOSITORY.md` | Repository-specific configuration: default branch, check profile, restrictions, and toolchain notes. | yes |
+| `docs/handoffs/MULTI_AGENT.md` | Git worktree isolation for concurrent writing agents. | yes |
+| `docs/handoffs/MODEL_ROUTING.md` | Optional autonomous delegation/routing notes (no manual switch gate). | yes |
+| `docs/handoffs/GIT_WORKFLOW.md` | Concise Git conventions: autonomous everyday ops, regression-test retention, and shared-history/conflict guardrails. | yes |
 | `docs/handoffs/PLATFORM_COMPATIBILITY.md` | On-demand live-client smoke matrix separating registered rule-file conventions from verified discovery behavior. | yes |
 
 ## Branch records

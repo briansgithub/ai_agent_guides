@@ -35,7 +35,7 @@ To use it elsewhere, see [Install in another repository](#install-in-another-rep
 | `best_practices.md` | Qodo |
 | `QWEN.md`, `AGENT.md`, `.trae/rules/project_rules.md`, `.idx/airules.md`, `.kilocode/rules/agents.md` | Qwen, Amp, Trae, Firebase Studio, Kilo |
 
-Targets may omit unused shims—only `AGENTS.md` is required. Removing an existing shim requires explicit authorization. Adding support for another tool is one short file pointing at `AGENTS.md`, plus its path in `ENTRYPOINT_LIMITS`.
+Targets may omit or remove unused shims—only `AGENTS.md` is required. Adding support for another tool is one short file pointing at `AGENTS.md`, plus its path in `ENTRYPOINT_LIMITS`.
 
 These files are discovered relative to the workspace a tool opens. An agent working in another repository will not normally scan this unrelated directory automatically. Either install the kit into that repository's root or configure the tool's global/user instructions to read this root `AGENTS.md`. Keep machine-local overrides (such as local admin wrappers or personal paths) in machine-local or user-global files rather than this portable repository. Verify each client with a small rule-following smoke task; unsupported or disabled conventions remain inert.
 
@@ -63,8 +63,8 @@ Then, in the target:
 
 1. Rename `docs/handoffs/main.md` and `main.history.md` to the target's default branch, and update the index row in `docs/handoffs/README.md` to match. Skipping this fails validation immediately: the checked-out branch must appear in the index.
 2. Reduce the index in `docs/handoffs/README.md` to that one row, and empty the entries under `docs/handoffs/HISTORY.md`.
-3. Edit `docs/handoffs/REPOSITORY.md` — default branch, check profile, permissions, toolchain notes, and optional standing model routes.
-4. Omit unused per-tool shims from a new install; obtain explicit authorization before removing one from an existing repository.
+3. Edit `docs/handoffs/REPOSITORY.md` — default branch, check profile, any repo-specific restrictions, and toolchain notes.
+4. Omit unused per-tool shims if not needed.
 5. Run `python scripts/validate_handoffs.py --installed`. It will report the placeholders in the renamed default-branch records; filling them is step 6.
 6. Fill those fields and commit the complete setup.
 
@@ -74,13 +74,9 @@ Copying the excluded paths produces an install that **passes validation while ca
 
 If `python` is not on PATH, use `python3` (most Linux/macOS) or `py` (Windows).
 
-The default workflow avoids formal plans for straightforward changes, loads handoff/history documents only when relevant, delegates cleanly without duplicate coordinator pre-reading, and uses risk-proportional verification. Coordination adapts by lifecycle: routine localized work uses Git only; durable material or multi-session work adds branch records; concurrent work isolates parallel writers in external worktrees or disjoint paths (durable parallel streams keep branch records, while ephemeral orchestrator-managed workers skip handoff boilerplate unless escalated). Repository-wide analysis or unusually expensive validation should be confirmed with the owner when it materially expands an otherwise bounded request.
+The default workflow favors high agent autonomy: agents inspect context freely, debug iteratively, run relevant checks, clean up temporary artifacts (while keeping regression tests), and perform everyday Git operations (commits, branches, pushes, PRs, merges, local history/worktree cleanup) without pausing for routine approval. Only irreversible shared-history rewrites (such as force-pushing shared branches), secrets, honest verification, and parallel-writer isolation remain hard guardrails.
 
-Formal plans use [MODEL_ROUTING.md](docs/handoffs/MODEL_ROUTING.md): the agent reports only runtime-known identity, tags each phase with the least-cost capable model route, may autonomously use configured subagent/MCP/CLI delegation or deterministic runners, and pauses before a phase when a primary-session switch to a known available alternative is materially better. Exact model catalogs stay outside the evergreen defaults because names, access, and prices change.
-
-Git work follows [GIT_WORKFLOW.md](docs/handoffs/GIT_WORKFLOW.md). Agents create narrow task branches and automatically commit coherent, validated checkpoints containing only their in-scope files. Normal commits and branch creation are standing-authorized; other mutations require current authorization or an exact standing grant recorded in [REPOSITORY.md](docs/handoffs/REPOSITORY.md). Ambiguous or example grants authorize nothing.
-
-“Clean up” starts a candidate inventory. The agent identifies disposable debug/research/testing artifacts, explains their purpose, and requests confirmation for exact targets. Regression and backward-compatibility coverage is retained. Confirmed deletions receive a durable purpose/disposition note and a focused cleanup commit.
+Handoff records in `docs/handoffs/` are opt-in for long-running multi-session work; routine tasks and ephemeral delegated workers use Git commits alone. Optional policy references live in [GIT_WORKFLOW.md](docs/handoffs/GIT_WORKFLOW.md), [MULTI_AGENT.md](docs/handoffs/MULTI_AGENT.md), [MASTER_HANDOFF.md](docs/handoffs/MASTER_HANDOFF.md), [MODEL_ROUTING.md](docs/handoffs/MODEL_ROUTING.md), and [REPOSITORY.md](docs/handoffs/REPOSITORY.md).
 
 ## Context and output controls
 
