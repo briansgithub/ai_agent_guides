@@ -336,6 +336,8 @@ class ShimConsistencyTests(unittest.TestCase):
         self.assertIn("Secrets", agents)
         self.assertIn("Honest verification", agents)
         self.assertIn("autonomously", agents)
+        for token in ("Post-deliverable retrospective", "Buds:", "Roses:", "Thorns:", "2 Questions:"):
+            self.assertIn(token, agents)
 
     def test_git_policy_keeps_autonomy_and_core_guardrails(self) -> None:
         policy = (ROOT / "docs" / "handoffs" / "GIT_WORKFLOW.md").read_text(

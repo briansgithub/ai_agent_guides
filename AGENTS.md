@@ -9,6 +9,11 @@ Operate autonomously end-to-end with the smallest context, planning, and validat
 - **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed.
 - **Preserve unrelated work:** Do not discard, overwrite, or stage unrelated changes in a shared working tree unless the task calls for it.
 - **Blocked steps:** Never silently give up or work around a permission, access, or policy block. State the exact blocker, the fastest unblock action, and finish independent work.
+- **Post-deliverable retrospective (strict):** Whenever a plan or deliverable is completed, always include:
+  - **Buds:** Potential opportunities based on the work just done.
+  - **Roses:** What went well (or better than expected) and why.
+  - **Thorns:** What was challenging (subject understanding or finding solutions) and which tasks/operations had the lowest token/quota efficiency per deliverable.
+  - **2 Questions:** Two post-hoc review questions for the user that could have made the job go more smoothly.
 
 ## Autonomous Execution
 
