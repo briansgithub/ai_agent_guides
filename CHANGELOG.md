@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.1.0
+
+Shell-syntax guardrails, from an analysis of shell parse errors across Codex, Claude Code, and Antigravity transcripts on two Windows PCs (most common: bash brace expansion and heredocs in PowerShell, unquoted `|`, `&&`/`||` in PowerShell 5.1, nested quoting across powershell/wsl/ssh/bash -c, CRLF in `.sh`).
+
+### Added
+
+- `AGENTS.md`: "Shell commands on Windows" section (PowerShell default, no `&&`/`||` in 5.1, no bash-isms or brace expansion in PowerShell, `rg -g '<glob>'`, script files instead of nested/multi-line inline commands, single quotes, LF `.sh`).
+- `scripts/Test-ShellSyntax.ps1`: parse-only pre-check (PowerShell parser, `bash -n`), with an optional `-Hook` mode for Claude Code PreToolUse that blocks only definite parse errors.
+- `.gitattributes`: `*.sh text eol=lf`.
+
+### Changed
+
+- `AGENTS.md` size budget raised from 3,000 to 4,000 characters (`scripts/check_rules.py`, README).
+
 ## 3.0.0
 
 Distilled from a repo-installable handoff kit into a standalone global ruleset, recalibrating rules the 2.3 streamlining had over-relaxed.

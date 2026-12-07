@@ -42,4 +42,6 @@ Shims are discovered relative to the workspace a tool opens; unsupported convent
 python scripts/check_rules.py
 ```
 
-Enforces the size budgets (`AGENTS.md` ≤ 3,000 chars, shims ≤ 300), that every shim points at `AGENTS.md` and is listed above, and that no machine-local paths leak into the shipped rules. CI runs it on every push.
+Enforces the size budgets (`AGENTS.md` ≤ 4,000 chars, shims ≤ 300), that every shim points at `AGENTS.md` and is listed above, and that no machine-local paths leak into the shipped rules. CI runs it on every push.
+
+`scripts/Test-ShellSyntax.ps1` is an optional syntax pre-check for PowerShell/bash commands (`-Command` or `-File`; `-Shell bash` uses `bash -n`); `-Hook` mode serves as a Claude Code PreToolUse hook that blocks only definite parse errors.

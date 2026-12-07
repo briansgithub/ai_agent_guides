@@ -4,7 +4,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
-AGENTS_LIMIT, SHIM_LIMIT = 3_000, 300
+AGENTS_LIMIT, SHIM_LIMIT = 4_000, 300
 SHIMS = [
     "CLAUDE.md", "GEMINI.md", ".cursor/rules/agents.mdc", ".github/copilot-instructions.md",
     ".clinerules", ".windsurfrules", ".rules", "CONVENTIONS.md", ".junie/guidelines.md",

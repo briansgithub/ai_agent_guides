@@ -26,6 +26,15 @@ Work autonomously end-to-end with the least context, planning, and validation th
 - Resolve conflicts deliberately; no blanket `--ours`/`--theirs`.
 - **Ask first:** `reset --hard`, `clean -f`, other discards of uncommitted work, force-pushing shared branches, and release tags.
 
+## Shell commands on Windows
+
+- **Default shell is PowerShell** (5.1 on these PCs; Codex uses pwsh 7). Call bash (Git Bash/WSL) explicitly.
+- No `&&`/`||` in 5.1: use `; if ($?) { ... }` or separate calls. No bash heredocs (`<<EOF`), `export`, `2>/dev/null`, or `{a,b}` brace expansion in PowerShell.
+- Pass `rg` globs as `-g '<glob>'` in single quotes; never a bare `*` (Windows shells do not expand it for native tools).
+- Multi-line commands, nested shells (powershell to wsl/ssh/`bash -c`, `python -c`, `cmd /c`), and heavy quoting: write a temp script file (`.ps1`/`.sh`/`.py`) and run it; never inline.
+- Prefer single quotes (double quotes expand `$`). `.sh` files use LF endings.
+- If unsure of syntax, check first: `scripts/Test-ShellSyntax.ps1 -Command '<cmd>'` (or `-File <path>`, `-Shell bash`), found beside this file.
+
 ## Wrap-up (required)
 
 After completing any plan or deliverable, end with:
