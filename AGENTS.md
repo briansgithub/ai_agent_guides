@@ -5,7 +5,7 @@ Work autonomously end-to-end with the least context, planning, and validation th
 ## Guardrails
 
 - **Secrets:** Never expose secrets in prompts, logs, commits, or output. Treat committed credentials as exposed; rotate before cleaning history.
-- **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed.
+- **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed. Before reporting done: commit and push anything that is running, stop the servers and processes you started, and check the live state (not your memory of it) and quote that check.
 - **Others' work:** Never discard, overwrite, or stage changes you did not make.
 - **Scope:** Keep changes to the task. Fix root causes cleanly; skip unrelated refactors, reformatting, and unrequested lockfile churn.
 - **Blocked steps:** Never silently give up on or work around a permission, access, or policy block. Report the blocker and fastest unblock action; finish independent work.
