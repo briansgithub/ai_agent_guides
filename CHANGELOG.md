@@ -1,5 +1,32 @@
 # Changelog
 
+## 3.3.0
+
+The rules now reach every agent, only merged rules go live, and the wrap-up is cheaper and measurable. From the 2026-12-16 audit of what each tool actually loads and of 13 days of wrap-ups.
+
+### Fixed
+
+- `scripts/Test-ShellSyntax.ps1`: under pwsh 7 the hook's stdin began with a BOM, so `ConvertFrom-Json` threw and the hook failed open. On any PC with pwsh the Claude Code and Cursor shell guard was silently off. The first CI run of the Windows fixtures exposed it. Fixtures now also run the hook cases under pwsh when it is on `PATH`.
+
+### Added
+
+- `scripts/install.ps1`: installs `AGENTS.md` and the helper scripts from committed `main` (never the working tree) into `%USERPROFILE%\.agents\`, writes user-level imports for Claude Code, a generated copy of the global and workspace rules for Codex, Gemini/Antigravity, and Cursor, and repoints the Claude Code and Cursor shell hooks. `-Verify` reports drift; `-GitHook`, `-DailyTask`, and `-WeeklyReport` keep it current. Tests: `scripts/install.Tests.ps1`.
+- `scripts/Test-RuleLoading.ps1`: probes which layers (global, workspace, repo) each agent CLI actually has in context.
+- `scripts/thorn_report.py`: weekly wrap-up report from Claude, Antigravity, and Codex history (compliance, wrap-ups per session, length, `step, cost, cause` thorns by cause and cluster). Tests: `scripts/test_thorn_report.py`.
+- `RATIONALE.md`: evidence and enforcement for every rule, and where a new lesson should go.
+
+### Changed
+
+- `AGENTS.md`:
+  - The H1 carries the version (`# Agent Defaults v3.3.0`) so probes and reports can tell which rules a session loaded.
+  - Narrower rules override these except Guardrails; read the repo's root `AGENTS.md` if your tool skipped it.
+  - "Done means checked" split out of Honest verification, with plainer wording.
+  - New **Slow checks** bullet; sharper **Context** bullet (scoped searches, read the definition, hunk edits).
+  - Shell section compressed from six bullets to four; the repo-relative checker path is gone (hooks enforce it) and the unverified Codex pwsh claim is dropped.
+  - Wrap-up once per task, in the final report only (not plans, interim turns, quick answers, or subagent output); thorns as `step, cost, cause`; 2 Questions answerable in a line.
+- `scripts/check_rules.py`: the H1 version must match `VERSION`; no repo-relative paths in `AGENTS.md`; README size budgets must match the enforced one.
+- CI: the Ubuntu job also runs the thorn-report tests; the Windows job also runs the installer tests.
+
 ## 3.2.0
 
 Shell-syntax rules now name the failures that still parse cleanly: nested inline shells, PowerShell 5.1 quote stripping, Git Bash heredoc escapes, CRLF shell scripts run from a Windows checkout, and MSYS path rewriting.

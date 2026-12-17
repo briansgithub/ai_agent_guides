@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Keep the ruleset small and the shims pure pointers. Stdlib only; exit 1 on failure."""
 from pathlib import Path
+import re
 import sys
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -33,6 +34,17 @@ for rel in SHIMS:
 for name in ("AGENTS.md", "README.md"):
     text = (ROOT / name).read_text(encoding="utf-8").lower()
     errors += [f"{name} contains non-portable {t!r}" for t in NON_PORTABLE if t.lower() in text]
+
+# The H1 carries the version so a probe can tell which rules an agent actually loaded.
+version = (ROOT / "VERSION").read_text(encoding="utf-8").strip()
+h1 = agents.splitlines()[0] if agents else ""
+if h1 != f"# Agent Defaults v{version}":
+    errors.append(f"AGENTS.md H1 {h1!r} must be '# Agent Defaults v{version}' (VERSION)")
+# AGENTS.md is loaded in every repo, so a path into this repo cannot be followed anywhere else.
+errors += [f"AGENTS.md names repo-relative path {m!r}" for m in re.findall(r"`((?:\./)?(?:scripts|docs)/[^`]*)`", agents)]
+# Stated size budgets must match the enforced one.
+errors += [f"README.md states a {n} char budget; the check enforces {AGENTS_LIMIT:,}"
+           for n in re.findall(r"(\d{1,2},\d{3}) char", readme) if n != f"{AGENTS_LIMIT:,}"]
 
 print("\n".join(errors) or f"OK: AGENTS.md {len(agents)} chars; shims are pointers")
 sys.exit(1 if errors else 0)
