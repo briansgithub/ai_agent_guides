@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+Tooling only; the rules text is unchanged.
+
+### Fixed
+
+- `scripts/install.ps1` wrote through a linked target. `~/.codex/AGENTS.md` was a symlink to the main checkout's working-tree `AGENTS.md`, so each install wrote the Codex bundle into the repo, and `-Verify` read it back as OK. Install now replaces a link with a real file. `-Verify` reports a link as drift even when its content matches. Covered by tests that run wherever the account can create symlinks, including CI.
+- `scripts/Test-RuleLoading.ps1`:
+  - A skipped Codex probe added a second `?` row and exited 1. `continue` inside a PowerShell `switch` only leaves the switch.
+  - Markers now skip headings that also appear in another layer. The workspace file quotes the repo's "Before you say done", which faked a partial hit.
+
 ## 3.3.0
 
 The rules now reach every agent, only merged rules go live, and the wrap-up is cheaper and measurable. From the 2026-12-16 audit of what each tool actually loads and of 13 days of wrap-ups.

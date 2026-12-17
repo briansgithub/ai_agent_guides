@@ -83,6 +83,25 @@ try {
     Assert-True (@(Get-ChildItem (Join-Path $homeDir '.codex') -Filter 'AGENTS.md.bak-*').Count -eq 1) 'changed file backed up'
     Assert-True ((Invoke-Install @('-Verify')).Code -eq 0) 'install repairs drift'
 
+    # A link at a target (~/.codex/AGENTS.md once pointed at a repo's working-tree AGENTS.md) is drift even when
+    # its content matches, and install replaces the link instead of writing through it.
+    $codexFile = Join-Path $homeDir '.codex\AGENTS.md'
+    $linkTarget = Join-Path $root 'linked-target.md'
+    [IO.File]::WriteAllText($linkTarget, (Read-Text $codexFile), $utf8)
+    Remove-Item -LiteralPath $codexFile -Force
+    $linked = $true
+    try { New-Item -ItemType SymbolicLink -Path $codexFile -Target $linkTarget -ErrorAction Stop | Out-Null } catch { $linked = $false }
+    if ($linked) {
+        $r = Invoke-Install @('-Verify')
+        Assert-True ($r.Code -eq 1 -and $r.Out.Contains('is a link to')) 'Verify reports a link with matching content' $r.Out
+        [IO.File]::WriteAllText($linkTarget, "LINK-TARGET-CONTENT`n", $utf8)
+        $r = Invoke-Install @()
+        Assert-True ((Read-Text $linkTarget) -eq "LINK-TARGET-CONTENT`n") 'install never writes through a link' $r.Out
+        Assert-True (-not ((Get-Item -LiteralPath $codexFile -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) 'link replaced by a real file'
+        Assert-True ((Read-Text $codexFile).Contains('WORKSPACE-MARKER')) 'replacement is the generated bundle'
+        Assert-True ((Invoke-Install @('-Verify')).Code -eq 0) 'Verify passes after unlinking'
+    } else { Write-Output 'skip link cases (this account cannot create symlinks)' }
+
     # A fresh home: no hooks yet, and a tool that is not installed.
     $homeDir = Join-Path $root 'fresh'
     New-Item -ItemType Directory -Force -Path (Join-Path $homeDir '.claude') | Out-Null
