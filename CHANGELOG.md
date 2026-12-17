@@ -14,7 +14,7 @@ Cut always-on context and per-reply wrap-up overhead by splitting `AGENTS.md` in
 ### Added
 
 - `rules/windows-shell.md`, `rules/git-workflow.md`, `rules/multi-session.md` (`trigger: model_decision`) and `rules/wrap-up-full.md` (`trigger: manual`).
-- `scripts/install.ps1` installs `rules/*.md` from the committed ref into `~/.gemini/config/rules/ai-agent-guides-*.md` (exact snake_case `trigger:` + `description:`) and `~/.cursor/rules/ai-agent-guides-*.mdc` (`alwaysApply: false` + `description:` for `model_decision`; `alwaysApply: false` without `description` for `manual`).
+- `scripts/install.ps1` installs `rules/*.md` from the committed ref into `~/.gemini/config/rules/ai-agent-guides-*.md` (exact snake_case `trigger:` + `description:`) and `~/.cursor/rules/ai-agent-guides-*.mdc` (`alwaysApply: false` + `description:` for `model_decision`; `alwaysApply: false` without `description` for `manual`), plus `~/.cursor/rules/ai-agent-guides-workspace.mdc` (`alwaysApply: false` + `description:`, with optional `-CursorWorkspaceAlwaysApply`) when a workspace file exists.
 - `scripts/thorn_report.py` parses both legacy 4-bullet wrap-ups and standalone single-line `Thorn:` lines (skipping fenced code blocks, legacy-block interiors, and `<step>` placeholders) and normalizes `env` → `environment` and `ask` → `unclear ask`.
 
 ### Changed

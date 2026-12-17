@@ -95,7 +95,10 @@ try {
     Assert-True ($cursorCore -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: true\n---") 'Cursor core has alwaysApply: true' $cursorCore
     Assert-True ($cursorCore.Contains($h1) -and -not $cursorCore.Contains('WORKSPACE-MARKER') -and -not $cursorCore.Contains("`r")) 'Cursor core has lean core only (no workspace), LF'
     $cursorFiles = @(Get-ChildItem -LiteralPath $cursorDir -Filter '*.mdc' | Select-Object -ExpandProperty Name | Sort-Object)
-    Assert-True ($cursorFiles.Count -eq ($committedRules.Count + 1)) "Cursor installs core + exact module count ($($committedRules.Count + 1))" ($cursorFiles -join ', ')
+    Assert-True ($cursorFiles.Count -eq ($committedRules.Count + 2)) "Cursor installs core + workspace + exact module count ($($committedRules.Count + 2))" ($cursorFiles -join ', ')
+    $cursorWs = Read-Text (Join-Path $cursorDir 'ai-agent-guides-workspace.mdc')
+    Assert-True ($cursorWs -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: false\n---") 'Cursor workspace rule has description + alwaysApply: false' $cursorWs
+    Assert-True ($cursorWs.Contains('WORKSPACE-MARKER') -and -not $cursorWs.Contains("`r")) 'Cursor workspace rule has workspace content, LF'
     foreach ($stem in 'windows-shell', 'git-workflow', 'multi-session') {
         $t = Read-Text (Join-Path $cursorDir "ai-agent-guides-$stem.mdc")
         Assert-True ($t -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: false\n---") "Cursor $stem has description + alwaysApply: false" $t
@@ -114,6 +117,13 @@ try {
     Assert-True ($r.Code -eq 0 -and $r.Out.Contains('OK:')) 'Verify passes after install' $r.Out
     $r = Invoke-Install @()
     Assert-True ($r.Code -eq 0 -and $r.Out.Contains('0 change(s)')) 'second install is a no-op' $r.Out
+
+    # Optional override: -CursorWorkspaceAlwaysApply sets alwaysApply: true on the workspace rule.
+    $r = Invoke-Install @('-CursorWorkspaceAlwaysApply')
+    $cursorWsAlways = Read-Text (Join-Path $cursorDir 'ai-agent-guides-workspace.mdc')
+    Assert-True ($r.Code -eq 0 -and $cursorWsAlways -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: true\n---") 'CursorWorkspaceAlwaysApply sets alwaysApply: true' $r.Out
+    $r = Invoke-Install @()
+    Assert-True ($r.Code -eq 0 -and (Read-Text (Join-Path $cursorDir 'ai-agent-guides-workspace.mdc')) -cmatch "alwaysApply: false") 'default install restores workspace alwaysApply: false' $r.Out
 
     [IO.File]::WriteAllText((Join-Path $homeDir '.codex\AGENTS.md'), 'hand edit', $utf8)
     [IO.File]::WriteAllText((Join-Path $agyDir 'ai-agent-guides-windows-shell.md'), 'hand edit', $utf8)
