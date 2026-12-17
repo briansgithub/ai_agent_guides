@@ -1,8 +1,28 @@
 # Changelog
 
-## Unreleased
+## 4.0.0
 
-Tooling only; the rules text is unchanged.
+Cut always-on context and per-reply wrap-up overhead by splitting `AGENTS.md` into a lean, OS-agnostic core (1,553 chars) plus on-demand `rules/*.md` modules, dropping duplicate workspace-rule injection in Antigravity, replacing the monolithic Cursor rule with split `.mdc` files, and switching the mandatory 4-bullet wrap-up to a conditional single-line `Thorn:`.
+
+### Breaking changes
+
+- `AGENTS.md` shrunk from 3,935 chars to 1,553 chars (budget lowered from 4,000 to 1,600 chars) and is now OS-agnostic; Windows shell rules, detailed Git workflow, and delegation/handoff rules moved into `rules/*.md`.
+- Removed the mandatory 4-bullet wrap-up (`Buds`, `Roses`, `Thorns`, `2 Questions`). Clean tasks emit nothing; friction appends `Thorn: <step>, <cost>, <tool|env|rule|ask>`. The legacy 4-bullet format remains as a manual opt-in in `rules/wrap-up-full.md`.
+- Removed the repo-level `GEMINI.md` shim (Antigravity and Android Studio read `AGENTS.md` natively, and `GEMINI.md` shadows `AGENTS.md` in Android Studio).
+- `~/.gemini/GEMINI.md` and `~/.cursor/rules/ai-agent-guides.mdc` now contain only the lean core (workspace rules are no longer appended to them; Antigravity loads workspace rules cumulatively). Claude Code still `@`-imports the workspace file and Codex still bundles it.
+
+### Added
+
+- `rules/windows-shell.md`, `rules/git-workflow.md`, `rules/multi-session.md` (`trigger: model_decision`) and `rules/wrap-up-full.md` (`trigger: manual`).
+- `scripts/install.ps1` installs `rules/*.md` from the committed ref into `~/.gemini/config/rules/ai-agent-guides-*.md` (exact snake_case `trigger:` + `description:`) and `~/.cursor/rules/ai-agent-guides-*.mdc` (`alwaysApply: false` + `description:` for `model_decision`; `alwaysApply: false` without `description` for `manual`).
+- `scripts/thorn_report.py` parses both legacy 4-bullet wrap-ups and standalone single-line `Thorn:` lines (skipping fenced code blocks, legacy-block interiors, and `<step>` placeholders) and normalizes `env` → `environment` and `ask` → `unclear ask`.
+
+### Changed
+
+- `AGENTS.md`: deduplicated overlapping scope/staging/others'-work and autonomy/act/replies rules; condensed context hygiene to one bullet; dropped `"If your tool skipped the repo's root AGENTS.md, read it first."` to prevent redundant Turn-1 reads; bumped H1 to `v4.0.0`.
+- `CLAUDE.md`: trimmed to the single-line `@AGENTS.md` pointer so Grok Build (which also reads `CLAUDE.md`) avoids extra bloat.
+- `scripts/check_rules.py`: enforces `AGENTS.md` ≤ 1,600 chars, OS-agnostic core, `rules/*.md` ≤ 1,200 chars with valid snake_case frontmatter (`trigger`, `description` ≤ 160 chars) and no repo-relative/machine-local paths, 1-line `CLAUDE.md`, and absence of `GEMINI.md`.
+- `README.md`, `RATIONALE.md`, `file_purposes.md`: documented modular layout, Cursor Settings → User Rules, Grok Bot Settings → General → Agent, and the Grok CLI core-only rule (never dump `rules/*.md` into `~/.grok/` or `.grok/rules/`).
 
 ### Fixed
 

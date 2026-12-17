@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Tally agent wrap-ups (Buds / Roses / Thorns / 2 Questions) from local agent history.
+"""Tally agent wrap-ups (legacy 4-bullet Buds/Roses/Thorns/2 Questions and single-line `Thorn:`)
+from local agent history.
 
 Read-only, stdlib only. Sources: Claude Code transcripts (~/.claude/projects), Antigravity's search
 index (~/.gemini/antigravity/conversation_summaries.db), and Codex history (~/.codex/*.sqlite).
@@ -29,9 +30,18 @@ def heading(word):
 
 
 BUDS, THORNS = heading("buds"), heading("thorns")
+THORN_LINE = re.compile(r"(?im)^[ \t>*#_\-]{0,8}thorn[*_]{0,2}:[*_]{0,2}[ \t]*(\S.*)$")
+FENCE = re.compile(r"(?m)^[ \t]*(`{3,}|~{3,})[^\n]*$")
 NEXT_HEADING = heading(r"(?:buds|roses|thorns|2 questions|questions)")
 VERSION = re.compile(r"# Agent Defaults v(\d+\.\d+\.\d+)")
-CAUSES = ("tool", "environment", "rule", "unclear ask")
+CAUSE_ALIASES = (
+    ("tool", "tool"),
+    ("environment", "environment"),
+    ("env", "environment"),
+    ("rule", "rule"),
+    ("unclear ask", "unclear ask"),
+    ("ask", "unclear ask"),
+)
 CLUSTERS = [  # first match wins
     ("shell quoting", r"quot|escap|backslash|inline (?:python|script)|powershell|heredoc|encodedcommand|crlf|bash -c|ssh"),
     ("builds", r"gradle|assemble|rebuild|recompil|kotlin|incremental|build"),
@@ -72,26 +82,55 @@ def parse_time(value):
 SECTION_END = re.compile(r"\n[ \t]*\n(?![ \t]*(?:[-*+]|\d+[.)])\s)(?=[ \t]*\S)")
 
 
+def _fenced_spans(text):
+    spans, open_pos, open_char, open_len = [], None, None, 0
+    for m in FENCE.finditer(text):
+        marker = m.group(1)
+        if open_pos is None:
+            open_pos, open_char, open_len = m.start(), marker[0], len(marker)
+        elif marker[0] == open_char and len(marker) >= open_len and m.group(0).strip() == marker:
+            spans.append((open_pos, m.end()))
+            open_pos = None
+    if open_pos is not None:
+        spans.append((open_pos, len(text)))
+    return spans
+
+
+def _inside(pos, spans):
+    return any(a <= pos < b for a, b in spans)
+
+
 def wrapup_blocks(text):
-    """Wrap-up blocks in one text: from each Buds heading through the end of its last wrap-up section
-    (the first blank line followed by something other than a list item)."""
-    if not (BUDS.search(text) and THORNS.search(text)):
-        return []
-    starts = [m.start() for m in BUDS.finditer(text)]
-    blocks = []
-    for s, limit in zip(starts, starts[1:] + [len(text)]):
-        seg = text[s:limit]
-        last = list(NEXT_HEADING.finditer(seg))[-1]
-        line_end = seg.find("\n", last.start())
-        if line_end < 0:
-            body_start = len(seg)
-        elif re.sub(r"(?i)^[\s>*#_\-]*(?:buds|roses|thorns|2 questions|questions)\b[\s:*_]*", "", seg[last.start():line_end]):
-            body_start = line_end  # inline section: it ends at the next blank line
-        else:
-            body_start = line_end + len(seg[line_end:]) - len(seg[line_end:].lstrip())
-        m = SECTION_END.search(seg, body_start)
-        blocks.append(seg[: m.start() if m else len(seg)].rstrip())
-    return blocks
+    """Wrap-up blocks in one text: legacy Buds..last-section blocks plus standalone single-line
+    `Thorn: ...` entries outside legacy blocks and fenced code blocks, in document order."""
+    found = []  # (start, end, block)
+    legacy_spans = []
+    if BUDS.search(text) and THORNS.search(text):
+        starts = [m.start() for m in BUDS.finditer(text)]
+        for s, limit in zip(starts, starts[1:] + [len(text)]):
+            seg = text[s:limit]
+            last = list(NEXT_HEADING.finditer(seg))[-1]
+            line_end = seg.find("\n", last.start())
+            if line_end < 0:
+                body_start = len(seg)
+            elif re.sub(r"(?i)^[\s>*#_\-]*(?:buds|roses|thorns|2 questions|questions)\b[\s:*_]*", "", seg[last.start():line_end]):
+                body_start = line_end  # inline section: it ends at the next blank line
+            else:
+                body_start = line_end + len(seg[line_end:]) - len(seg[line_end:].lstrip())
+            m = SECTION_END.search(seg, body_start)
+            end = s + (m.start() if m else len(seg))
+            legacy_spans.append((s, end))
+            found.append((s, end, text[s:end].rstrip()))
+    excluded = legacy_spans + _fenced_spans(text)
+    for m in THORN_LINE.finditer(text):
+        if _inside(m.start(), excluded):
+            continue
+        body = m.group(1).strip(" `*_")
+        if not body or re.match(r"(?i)^<step>", body):
+            continue
+        found.append((m.start(), m.end(), m.group(0).strip()))
+    found.sort(key=lambda t: t[0])
+    return [blk for _, _, blk in found]
 
 
 def claude_sessions(since):
@@ -192,14 +231,15 @@ def codex_sessions(since):
 
 def thorn_items(block):
     m = THORNS.search(block)
-    if not m:
-        return []
-    rest = block[m.end():]
-    nxt = NEXT_HEADING.search(rest)
-    body = rest[: nxt.start()] if nxt else rest
-    body = re.sub(r"^[\s:*_]+", "", body).strip()
-    lines = [re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", ln).strip(" *_") for ln in body.splitlines()]
-    items = [ln for ln in lines if ln]
+    if m:
+        rest = block[m.end():]
+        nxt = NEXT_HEADING.search(rest)
+        body = rest[: nxt.start()] if nxt else rest
+        body = re.sub(r"^[\s:*_]+", "", body).strip()
+        lines = [re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", ln).strip(" *_") for ln in body.splitlines()]
+        items = [ln for ln in lines if ln]
+    else:
+        items = [lm.group(1).strip(" *_") for lm in THORN_LINE.finditer(block) if lm.group(1).strip(" *_")]
     if len(items) == 1 and ";" in items[0]:
         items = [p.strip() for p in items[0].split(";") if p.strip()]
     return items
@@ -211,7 +251,8 @@ def classify(item):
         return "none", None
     parts = [p.strip() for p in re.split(r",\s*", plain)]
     cause = parts[-1].lower().strip("() ") if len(parts) >= 3 else ""
-    structured = next((c for c in CAUSES if cause.startswith(c)), None)
+    structured = next((canon for alias, canon in CAUSE_ALIASES
+                       if re.match(rf"^{re.escape(alias)}\b", cause)), None)
     return ("structured" if structured else "free"), structured
 
 
@@ -238,6 +279,7 @@ def build_report(sessions, since, now):
         per = f"{sum(len(s.wrapups) for s in wrapped) / len(wrapped):.1f}" if wrapped else "-"
         med = f"{statistics.median(lengths):.0f}" if lengths else "-"
         out.append(f"| {source} | {version} | {len(group)} | {len(wrapped)} ({pct(len(wrapped), len(group))}) | {per} | {med} |")
+    out += ["", "_Note: v4.0+ omits `Thorn:` on clean tasks, so `With wrap-up` reflects friction or manual full wrap-ups._"]
     items = [(s, it) for s in sessions for b in s.wrapups for it in thorn_items(b)]
     kinds = Counter()
     causes, clusters, examples, latest = Counter(), Counter(), {}, []

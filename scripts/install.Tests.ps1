@@ -25,11 +25,14 @@ try {
     & git -c advice.detachedHead=false clone --quiet $repo $clone | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "git clone failed ($LASTEXITCODE)" }
     $committed = (& git -C $clone show HEAD:AGENTS.md | Out-String)
-    # An uncommitted edit in the source tree must never be installed.
+    $committedRules = @((& git -C $clone ls-tree --name-only HEAD:rules) | Where-Object { $_ -like '*.md' } | Sort-Object)
+    # Uncommitted edits and untracked modules in the source tree must never be installed.
     [IO.File]::AppendAllText((Join-Path $clone 'AGENTS.md'), "`nUNCOMMITTED-EDIT-MARKER`n", $utf8)
+    [IO.File]::AppendAllText((Join-Path $clone 'rules\windows-shell.md'), "`nUNCOMMITTED-MODULE-MARKER`n", $utf8)
+    [IO.File]::WriteAllText((Join-Path $clone 'rules\uncommitted-extra.md'), "---`ntrigger: model_decision`ndescription: Extra`n---`n`nBody`n", $utf8)
 
     $homeDir = Join-Path $root 'home'
-    foreach ($d in '.claude', '.codex', '.gemini', '.cursor') { New-Item -ItemType Directory -Force -Path (Join-Path $homeDir $d) | Out-Null }
+    foreach ($d in '.claude', '.codex', '.gemini', '.cursor', '.grok') { New-Item -ItemType Directory -Force -Path (Join-Path $homeDir $d) | Out-Null }
     $oldHook = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"C:/old/ai_agent_guides/scripts/Test-ShellSyntax.ps1\" -Hook'
     $settingsText = "{`n  `"keepMe`": 42,`n  `"hooks`": {`n    `"PreToolUse`": [`n      { `"matcher`": `"Bash|PowerShell`", `"hooks`": [ { `"type`": `"command`", `"command`": `"$oldHook`" } ] }`n    ]`n  }`n}`n"
     [IO.File]::WriteAllText((Join-Path $homeDir '.claude\settings.json'), $settingsText, $utf8)
@@ -41,7 +44,9 @@ try {
 
     # WhatIf writes nothing.
     $r = Invoke-Install @('-WhatIf')
-    Assert-True (-not (Test-Path (Join-Path $homeDir '.agents'))) 'WhatIf writes nothing' $r.Out
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.agents'))) 'WhatIf writes nothing (.agents)' $r.Out
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.gemini\config\rules'))) 'WhatIf writes nothing (Antigravity rules)' $r.Out
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.cursor\rules'))) 'WhatIf writes nothing (Cursor rules)' $r.Out
 
     $r = Invoke-Install @()
     Assert-True ($r.Code -eq 0) 'install exits 0' $r.Out
@@ -53,23 +58,57 @@ try {
     $sha = (& git -C $clone rev-parse HEAD | Out-String).Trim()
     Assert-True ((Read-Text (Join-Path $agents 'INSTALLED')).Contains("sha=$sha")) 'stamp records the sha'
 
+    # Claude Code: imports lean core + workspace, hook repointed.
     $agentsFwd = $agents -replace '\\', '/'
     $claudeMd = Read-Text (Join-Path $homeDir '.claude\CLAUDE.md')
     Assert-True ($claudeMd.Contains("@$agentsFwd/AGENTS.md") -and $claudeMd.Contains("@$($ws -replace '\\', '/')")) 'CLAUDE.md imports global and workspace'
-
     $settings = Read-Text (Join-Path $homeDir '.claude\settings.json')
     Assert-True ($settings.Contains("$agentsFwd/Test-ShellSyntax.ps1") -and -not $settings.Contains('C:/old/')) 'Claude hook repointed'
     Assert-True ($settings.Contains('"keepMe": 42')) 'settings.json otherwise unchanged'
     $null = $settings | ConvertFrom-Json
+
+    # Codex: keeps global + workspace bundle.
+    $h1 = ($committed -split "`n" | Where-Object { $_ -like '# *' } | Select-Object -First 1).Trim()
+    $codex = Read-Text (Join-Path $homeDir '.codex\AGENTS.md')
+    Assert-True ($codex.Contains($h1) -and $codex.Contains('WORKSPACE-MARKER') -and -not $codex.Contains("`r")) '.codex\AGENTS.md has global + workspace, LF'
+
+    # Antigravity: slim GEMINI.md (no workspace duplication) + ~/.gemini/config/rules/ai-agent-guides-*.md.
+    $gemini = Read-Text (Join-Path $homeDir '.gemini\GEMINI.md')
+    Assert-True ($gemini.Contains($h1) -and -not $gemini.Contains('WORKSPACE-MARKER') -and -not $gemini.Contains("`r")) '.gemini\GEMINI.md has core only (no workspace), LF'
+    Assert-True (-not $gemini.Contains('PowerShell 5.1 is the default')) '.gemini\GEMINI.md omits Windows shell prose'
+    $agyDir = Join-Path $homeDir '.gemini\config\rules'
+    $agyFiles = @(Get-ChildItem -LiteralPath $agyDir -Filter '*.md' | Select-Object -ExpandProperty Name | Sort-Object)
+    Assert-True ($agyFiles.Count -eq $committedRules.Count) "Antigravity installs exact committed module count ($($committedRules.Count))" ($agyFiles -join ', ')
+    Assert-True (-not (Test-Path (Join-Path $agyDir 'ai-agent-guides-uncommitted-extra.md'))) 'Antigravity skips untracked working-tree module'
+    foreach ($stem in 'windows-shell', 'git-workflow', 'multi-session') {
+        $p = Join-Path $agyDir "ai-agent-guides-$stem.md"
+        $t = Read-Text $p
+        Assert-True ($t -cmatch "\A---\ntrigger: model_decision\ndescription: \S[^\n]*\n---") "Antigravity $stem has snake_case trigger: model_decision + description" $t
+        Assert-True (-not $t.Contains("`r") -and -not $t.Contains('UNCOMMITTED-MODULE-MARKER')) "Antigravity $stem is LF and from ref"
+    }
+    $agyManual = Read-Text (Join-Path $agyDir 'ai-agent-guides-wrap-up-full.md')
+    Assert-True ($agyManual -cmatch "\A---\ntrigger: manual\ndescription: \S[^\n]*\n---") 'Antigravity wrap-up-full has trigger: manual' $agyManual
+
+    # Cursor: slim core alwaysApply: true + split module .mdc files + shell hook intact.
+    $cursorDir = Join-Path $homeDir '.cursor\rules'
+    $cursorCore = Read-Text (Join-Path $cursorDir 'ai-agent-guides.mdc')
+    Assert-True ($cursorCore -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: true\n---") 'Cursor core has alwaysApply: true' $cursorCore
+    Assert-True ($cursorCore.Contains($h1) -and -not $cursorCore.Contains('WORKSPACE-MARKER') -and -not $cursorCore.Contains("`r")) 'Cursor core has lean core only (no workspace), LF'
+    $cursorFiles = @(Get-ChildItem -LiteralPath $cursorDir -Filter '*.mdc' | Select-Object -ExpandProperty Name | Sort-Object)
+    Assert-True ($cursorFiles.Count -eq ($committedRules.Count + 1)) "Cursor installs core + exact module count ($($committedRules.Count + 1))" ($cursorFiles -join ', ')
+    foreach ($stem in 'windows-shell', 'git-workflow', 'multi-session') {
+        $t = Read-Text (Join-Path $cursorDir "ai-agent-guides-$stem.mdc")
+        Assert-True ($t -cmatch "\A---\ndescription: \S[^\n]*\nalwaysApply: false\n---") "Cursor $stem has description + alwaysApply: false" $t
+        Assert-True (-not $t.Contains("`r") -and -not $t.Contains('UNCOMMITTED-MODULE-MARKER')) "Cursor $stem is LF and from ref"
+    }
+    $cursorManual = Read-Text (Join-Path $cursorDir 'ai-agent-guides-wrap-up-full.mdc')
+    Assert-True ($cursorManual -cmatch "\A---\nalwaysApply: false\n---") 'Cursor wrap-up-full is Apply Manually (no description)' $cursorManual
     $cursorHooks = Read-Text (Join-Path $homeDir '.cursor\hooks.json')
     Assert-True ($cursorHooks.Contains("$agentsFwd/Test-ShellSyntax.ps1") -and $cursorHooks.Contains('-CursorHook')) 'Cursor hook repointed'
 
-    $h1 = ($committed -split "`n" | Where-Object { $_ -like '# *' } | Select-Object -First 1).Trim()
-    foreach ($rel in '.codex\AGENTS.md', '.gemini\GEMINI.md', '.cursor\rules\ai-agent-guides.mdc') {
-        $t = Read-Text (Join-Path $homeDir $rel)
-        Assert-True ($t.Contains($h1) -and $t.Contains('WORKSPACE-MARKER') -and -not $t.Contains("`r")) "$rel has global + workspace, LF"
-    }
-    Assert-True ((Read-Text (Join-Path $homeDir '.cursor\rules\ai-agent-guides.mdc')).StartsWith("---`ndescription:")) 'Cursor rule starts with frontmatter'
+    # Grok CLI: never dump on-demand module .md files into ~/.grok/ or ~/.grok/rules/.
+    $grokFiles = @(Get-ChildItem -LiteralPath (Join-Path $homeDir '.grok') -Recurse -File -ErrorAction SilentlyContinue)
+    Assert-True ($grokFiles.Count -eq 0) 'Grok folder receives no dumped module files' ($grokFiles.FullName -join ', ')
 
     $r = Invoke-Install @('-Verify')
     Assert-True ($r.Code -eq 0 -and $r.Out.Contains('OK:')) 'Verify passes after install' $r.Out
@@ -77,14 +116,15 @@ try {
     Assert-True ($r.Code -eq 0 -and $r.Out.Contains('0 change(s)')) 'second install is a no-op' $r.Out
 
     [IO.File]::WriteAllText((Join-Path $homeDir '.codex\AGENTS.md'), 'hand edit', $utf8)
+    [IO.File]::WriteAllText((Join-Path $agyDir 'ai-agent-guides-windows-shell.md'), 'hand edit', $utf8)
     $r = Invoke-Install @('-Verify')
-    Assert-True ($r.Code -eq 1 -and $r.Out.Contains('Codex AGENTS.md')) 'Verify reports drift' $r.Out
+    Assert-True ($r.Code -eq 1 -and $r.Out.Contains('Codex AGENTS.md') -and $r.Out.Contains('Antigravity rule windows-shell')) 'Verify reports drift on core and module' $r.Out
     $r = Invoke-Install @()
-    Assert-True (@(Get-ChildItem (Join-Path $homeDir '.codex') -Filter 'AGENTS.md.bak-*').Count -eq 1) 'changed file backed up'
+    Assert-True (@(Get-ChildItem (Join-Path $homeDir '.codex') -Filter 'AGENTS.md.bak-*').Count -eq 1) 'changed Codex file backed up'
+    Assert-True (@(Get-ChildItem $agyDir -Filter 'ai-agent-guides-windows-shell.md.bak-*').Count -eq 1) 'changed Antigravity module backed up'
     Assert-True ((Invoke-Install @('-Verify')).Code -eq 0) 'install repairs drift'
 
-    # A link at a target (~/.codex/AGENTS.md once pointed at a repo's working-tree AGENTS.md) is drift even when
-    # its content matches, and install replaces the link instead of writing through it.
+    # A link at a target is drift even when its content matches, and install replaces the link instead of writing through it.
     $codexFile = Join-Path $homeDir '.codex\AGENTS.md'
     $linkTarget = Join-Path $root 'linked-target.md'
     [IO.File]::WriteAllText($linkTarget, (Read-Text $codexFile), $utf8)
@@ -110,6 +150,7 @@ try {
     $o = $fresh | ConvertFrom-Json
     Assert-True ($r.Code -eq 0 -and @($o.hooks.PreToolUse).Count -eq 1 -and $fresh.Contains('Test-ShellSyntax.ps1')) 'hook added when absent' $r.Out
     Assert-True (-not (Test-Path (Join-Path $homeDir '.cursor'))) 'missing tool folder is skipped'
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.gemini'))) 'missing .gemini folder is skipped'
 } finally {
     Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
 }

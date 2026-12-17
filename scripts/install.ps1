@@ -2,13 +2,16 @@
 .SYNOPSIS
   Install the live agent rules from committed main and point every agent tool at them.
 .DESCRIPTION
-  Reads AGENTS.md and the helper scripts from a git ref (default main) of this repository, never
-  from the working tree, so branch checkouts and unmerged edits never go live. Writes:
-    <home>\.agents\              AGENTS.md, Test-ShellSyntax.ps1, install.ps1, thorn_report.py, INSTALLED
-    <home>\.claude\CLAUDE.md     user-level @imports of the global and workspace rules (Claude Code)
-    <home>\.codex\AGENTS.md      generated copy of both files (Codex has no imports)
-    <home>\.gemini\GEMINI.md     generated copy of both files (Gemini CLI, Antigravity)
-    <home>\.cursor\rules\ai-agent-guides.mdc   generated copy of both files (Cursor)
+  Reads AGENTS.md, rules/*.md, and the helper scripts from a git ref (default main) of this
+  repository, never from the working tree, so branch checkouts and unmerged edits never go live.
+  Writes:
+    <home>\.agents\                                      AGENTS.md, Test-ShellSyntax.ps1, install.ps1, thorn_report.py, INSTALLED
+    <home>\.claude\CLAUDE.md                             user-level @imports of the lean core and workspace rules (Claude Code)
+    <home>\.codex\AGENTS.md                              generated copy of core + workspace rules (Codex has no imports)
+    <home>\.gemini\GEMINI.md                             lean core only (Antigravity loads workspace rules cumulatively)
+    <home>\.gemini\config\rules\ai-agent-guides-*.md     situational modules (trigger: model_decision or manual)
+    <home>\.cursor\rules\ai-agent-guides.mdc             lean core (alwaysApply: true)
+    <home>\.cursor\rules\ai-agent-guides-*.mdc           situational modules (alwaysApply: false)
   and points the Claude Code PreToolUse and Cursor beforeShellExecution hooks at the installed
   checker. A tool whose folder does not exist is skipped. Changed files are backed up once a day
   as <file>.bak-yyyyMMdd.
@@ -77,6 +80,52 @@ function Resolve-RepoRoot {
 function Get-RefText([string]$Path, [bool]$Optional = $false) {
     try { return (Invoke-GitText @('-C', $RepoRoot, 'show', "${Ref}:$Path")) }
     catch { if ($Optional) { return $null } else { throw } }
+}
+
+function Format-YamlScalar([string]$Value) {
+    if ($Value -match '[:#\[\]{}&*!|>\x27"%@`]' -or $Value -match '^\s|\s$') {
+        return '"' + ($Value -replace '\\', '\\' -replace '"', '\"') + '"'
+    }
+    return $Value
+}
+
+function Get-RuleModules {
+    try { $listing = Invoke-GitText @('-C', $RepoRoot, 'ls-tree', '--name-only', "${Ref}:rules") }
+    catch { return @() }
+    $names = @($listing -split "`r?`n" | Where-Object { $_ -like '*.md' } | Sort-Object)
+    $result = New-Object System.Collections.Generic.List[object]
+    foreach ($file in $names) {
+        $raw = (Get-RefText "rules/$file") -replace "`r`n", "`n"
+        $fm = [regex]::Match($raw, '(?s)\A---\n(.*?)\n---\n?(.*)\z')
+        if (-not $fm.Success) { throw "rules/${file}: missing YAML frontmatter" }
+        $meta = New-Object 'System.Collections.Generic.Dictionary[string,string]'
+        foreach ($line in ($fm.Groups[1].Value -split "`n")) {
+            if (-not $line.Trim()) { continue }
+            $kv = [regex]::Match($line, '^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(.*)$')
+            if (-not $kv.Success) { throw "rules/${file}: invalid frontmatter line '$line'" }
+            $val = $kv.Groups[2].Value.Trim()
+            if (($val.StartsWith('"') -and $val.EndsWith('"')) -or ($val.StartsWith("'") -and $val.EndsWith("'"))) {
+                if ($val.Length -ge 2) { $val = $val.Substring(1, $val.Length - 2) }
+            }
+            $meta[$kv.Groups[1].Value] = $val
+        }
+        $trigger = if ($meta.ContainsKey('trigger')) { $meta['trigger'] } else { '' }
+        if ($trigger -cnotin @('model_decision', 'manual')) {
+            throw "rules/${file}: trigger must be exact snake_case 'model_decision' or 'manual' (got '$trigger')"
+        }
+        $desc = if ($meta.ContainsKey('description')) { $meta['description'] } else { '' }
+        if (-not $desc) { throw "rules/${file}: frontmatter missing 'description'" }
+        $body = $fm.Groups[2].Value.Trim()
+        if (-not $body) { throw "rules/${file}: body is empty" }
+        $result.Add([pscustomobject]@{
+            File        = $file
+            Stem        = [IO.Path]::GetFileNameWithoutExtension($file)
+            Trigger     = $trigger
+            Description = $desc
+            Body        = $body
+        })
+    }
+    return $result
 }
 
 function Get-LinkTarget([string]$Path) {
@@ -172,6 +221,7 @@ try {
     $sha = (Invoke-GitText @('-C', $RepoRoot, 'rev-parse', $Ref)).Trim()
     $version = (Get-RefText 'VERSION').Trim()
     $global = (Get-RefText 'AGENTS.md') -replace "`r`n", "`n"
+    $modules = @(Get-RuleModules)
     $checker = Get-RefText 'scripts/Test-ShellSyntax.ps1'
     $installer = Get-RefText 'scripts/install.ps1' $true
     $report = Get-RefText 'scripts/thorn_report.py' $true
@@ -193,9 +243,11 @@ try {
     $stamp = "repo=$RepoRoot`nref=$Ref`nsha=$sha`nversion=$version`nworkspace=$(if ($ws) { $Workspace } else { 'none' })`n"
     Write-Target (Join-Path $agents 'INSTALLED') $stamp 'install stamp'
 
-    # One generated copy for tools without imports: global rules, then this PC's workspace rules.
-    $header = "<!-- Generated by ai_agent_guides scripts/install.ps1 from $Ref@$short (v$version). Do not edit here: change the repo's AGENTS.md or $Workspace, then re-run install. -->"
-    $bundle = $header + "`n`n" + $global.Trim() + "`n"
+    $coreHeader = "<!-- Generated by ai_agent_guides scripts/install.ps1 from $Ref@$short (v$version). Do not edit here: change the repo's AGENTS.md, then re-run install. -->"
+    $core = $coreHeader + "`n`n" + $global.Trim() + "`n"
+    # Combined copy for tools without cumulative workspace loading or @imports (e.g. Codex).
+    $bundleHeader = "<!-- Generated by ai_agent_guides scripts/install.ps1 from $Ref@$short (v$version). Do not edit here: change the repo's AGENTS.md or $Workspace, then re-run install. -->"
+    $bundle = $bundleHeader + "`n`n" + $global.Trim() + "`n"
     if ($ws) { $bundle += "`n" + $ws + "`n" }
 
     if (Test-Path -LiteralPath (Join-Path $HomeDir '.claude')) {
@@ -212,16 +264,37 @@ try {
         Write-Target (Join-Path $HomeDir '.codex\AGENTS.md') $bundle 'Codex AGENTS.md'
     }
     if (Test-Path -LiteralPath (Join-Path $HomeDir '.gemini')) {
-        Write-Target (Join-Path $HomeDir '.gemini\GEMINI.md') $bundle 'Gemini GEMINI.md'
+        # Core only: Antigravity's cumulative loader reads workspace AGENTS.md natively.
+        Write-Target (Join-Path $HomeDir '.gemini\GEMINI.md') $core 'Gemini GEMINI.md'
+        foreach ($m in $modules) {
+            $modHeader = "<!-- Generated by ai_agent_guides scripts/install.ps1 from $Ref@$short (v$version). Do not edit here: change the repo's rules/$($m.File), then re-run install. -->"
+            $descYaml = Format-YamlScalar $m.Description
+            $agy = "---`ntrigger: $($m.Trigger)`ndescription: $descYaml`n---`n`n$modHeader`n`n$($m.Body)`n"
+            Write-Target (Join-Path $HomeDir ".gemini\config\rules\ai-agent-guides-$($m.Stem).md") $agy "Antigravity rule $($m.Stem)"
+        }
     }
     if (Test-Path -LiteralPath (Join-Path $HomeDir '.cursor')) {
-        $mdc = "---`ndescription: Global agent rules from ai_agent_guides`nalwaysApply: true`n---`n`n$bundle"
-        Write-Target (Join-Path $HomeDir '.cursor\rules\ai-agent-guides.mdc') $mdc 'Cursor rule'
+        $mdc = "---`ndescription: Global agent rules from ai_agent_guides (core)`nalwaysApply: true`n---`n`n$core"
+        Write-Target (Join-Path $HomeDir '.cursor\rules\ai-agent-guides.mdc') $mdc 'Cursor core rule'
+        foreach ($m in $modules) {
+            $modHeader = "<!-- Generated by ai_agent_guides scripts/install.ps1 from $Ref@$short (v$version). Do not edit here: change the repo's rules/$($m.File), then re-run install. -->"
+            if ($m.Trigger -ceq 'model_decision') {
+                $descYaml = Format-YamlScalar $m.Description
+                $modMdc = "---`ndescription: $descYaml`nalwaysApply: false`n---`n`n$modHeader`n`n$($m.Body)`n"
+            } else {
+                # Apply Manually in Cursor: omit description so it stays out of the always-on index.
+                $modMdc = "---`nalwaysApply: false`n---`n`n$modHeader`n`n$($m.Body)`n"
+            }
+            Write-Target (Join-Path $HomeDir ".cursor\rules\ai-agent-guides-$($m.Stem).mdc") $modMdc "Cursor rule $($m.Stem)"
+        }
         $hooks = Join-Path $HomeDir '.cursor\hooks.json'
         $text = if (Test-Path -LiteralPath $hooks) { [IO.File]::ReadAllText($hooks) } else { '' }
         $cmd = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$CheckerJsonPath`" -CursorHook"
         Write-Target $hooks (Get-HookedSettings $text $cmd 'cursor') 'Cursor shell hook'
     }
+    # Grok CLI (~/.grok/) is intentionally not managed here; if added later, install only $core
+    # (never rules/*.md into ~/.grok/ or .grok/rules/), because Grok TUI strips frontmatter and
+    # loads every .md file in full on every session.
 
     if ($GitHook) { Set-GitHook 'post-merge'; Set-GitHook 'post-commit' }
     $installedInstaller = Join-Path $agents 'install.ps1'
