@@ -296,11 +296,17 @@ function Get-CheckErrors([string]$Text, [string]$ShellKind, [bool]$IncludeNative
     foreach ($e in $errs) { $e }
 }
 
+# Hook stdin as text. Under pwsh, input decoded as Encoding.UTF8 arrived with a leading U+FEFF, so
+# ConvertFrom-Json threw and the hook failed open on every PC with pwsh. Read BOM-less and strip one.
+function Read-HookInput {
+    try { [Console]::InputEncoding = New-Object Text.UTF8Encoding($false) } catch { }
+    return ([Console]::In.ReadToEnd()).TrimStart([char]0xFEFF)
+}
+
 # ---------------- Cursor hook (always exit 0, fail open) ----------------
 if ($CursorHook) {
     try {
-        [Console]::InputEncoding = [Text.Encoding]::UTF8
-        $raw = [Console]::In.ReadToEnd()
+        $raw = Read-HookInput
         $o = $raw | ConvertFrom-Json
         $cmd = [string]$o.command
         if (-not $cmd -and $o.tool_input) { $cmd = [string]$o.tool_input.command }
@@ -321,11 +327,11 @@ if ($CursorHook) {
 # ---------------- Claude hook (fail open) ----------------
 if ($Hook) {
     try {
-        [Console]::InputEncoding = [Text.Encoding]::UTF8
-        $raw = [Console]::In.ReadToEnd()
+        $raw = Read-HookInput
         # Claude Code prefers pwsh when installed; parse with the same engine to avoid false blocks on 7-only syntax.
         if ($PSVersionTable.PSVersion.Major -lt 7 -and (Get-Command pwsh -ErrorAction SilentlyContinue)) {
-            $raw | & pwsh -NoProfile -File $PSCommandPath -Hook
+            $OutputEncoding = New-Object Text.UTF8Encoding($false)   # 5.1 pipes ASCII by default
+            $raw | & pwsh -NoProfile -ExecutionPolicy Bypass -File $PSCommandPath -Hook
             exit $LASTEXITCODE
         }
         $o = $raw | ConvertFrom-Json

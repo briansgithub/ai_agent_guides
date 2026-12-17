@@ -1,0 +1,100 @@
+# Tests for install.ps1 against a throwaway home folder and a temp clone. Run under Windows PowerShell 5.1.
+$ErrorActionPreference = 'Stop'
+$installer = Join-Path $PSScriptRoot 'install.ps1'
+$repo = Split-Path -Parent $PSScriptRoot
+$ps = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$utf8 = New-Object Text.UTF8Encoding($false)
+$root = Join-Path ([IO.Path]::GetTempPath()) ('install-tests-' + [guid]::NewGuid().ToString('N'))
+$script:failed = 0
+
+function Assert-True([bool]$Cond, [string]$Label, [string]$Detail = '') {
+    if ($Cond) { Write-Output "ok   $Label" } else { $script:failed++; Write-Output "FAIL $Label $Detail" }
+}
+
+function Invoke-Install([string[]]$Extra) {
+    $out = & $ps -NoProfile -ExecutionPolicy Bypass -File $installer -Repo $clone -Ref HEAD -HomeDir $homeDir -Workspace $ws @Extra 2>&1 | Out-String
+    return @{ Code = $LASTEXITCODE; Out = $out }
+}
+
+function Read-Text([string]$Path) { if (Test-Path -LiteralPath $Path) { [IO.File]::ReadAllText($Path) } else { '' } }
+
+try {
+    New-Item -ItemType Directory -Path $root | Out-Null
+    $clone = Join-Path $root 'clone'
+    # No 2>&1: under 5.1 with Stop, any stderr line (the detached-HEAD note in PR checkouts) throws.
+    & git -c advice.detachedHead=false clone --quiet $repo $clone | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw "git clone failed ($LASTEXITCODE)" }
+    $committed = (& git -C $clone show HEAD:AGENTS.md | Out-String)
+    # An uncommitted edit in the source tree must never be installed.
+    [IO.File]::AppendAllText((Join-Path $clone 'AGENTS.md'), "`nUNCOMMITTED-EDIT-MARKER`n", $utf8)
+
+    $homeDir = Join-Path $root 'home'
+    foreach ($d in '.claude', '.codex', '.gemini', '.cursor') { New-Item -ItemType Directory -Force -Path (Join-Path $homeDir $d) | Out-Null }
+    $oldHook = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"C:/old/ai_agent_guides/scripts/Test-ShellSyntax.ps1\" -Hook'
+    $settingsText = "{`n  `"keepMe`": 42,`n  `"hooks`": {`n    `"PreToolUse`": [`n      { `"matcher`": `"Bash|PowerShell`", `"hooks`": [ { `"type`": `"command`", `"command`": `"$oldHook`" } ] }`n    ]`n  }`n}`n"
+    [IO.File]::WriteAllText((Join-Path $homeDir '.claude\settings.json'), $settingsText, $utf8)
+    $oldCursor = 'powershell.exe -NoProfile -File \"C:\\old\\scripts\\Test-ShellSyntax.ps1\" -CursorHook'
+    [IO.File]::WriteAllText((Join-Path $homeDir '.cursor\hooks.json'), "{ `"version`": 1, `"hooks`": { `"beforeShellExecution`": [ { `"command`": `"$oldCursor`" } ] } }`n", $utf8)
+    $ws = Join-Path $root 'workspace\AGENTS.md'
+    New-Item -ItemType Directory -Force -Path (Split-Path $ws) | Out-Null
+    [IO.File]::WriteAllText($ws, "# Workspace Rules (test)`r`n`r`nWORKSPACE-MARKER line.`r`n", $utf8)
+
+    # WhatIf writes nothing.
+    $r = Invoke-Install @('-WhatIf')
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.agents'))) 'WhatIf writes nothing' $r.Out
+
+    $r = Invoke-Install @()
+    Assert-True ($r.Code -eq 0) 'install exits 0' $r.Out
+    $agents = Join-Path $homeDir '.agents'
+    $installedGlobal = Read-Text (Join-Path $agents 'AGENTS.md')
+    Assert-True ($installedGlobal.Trim() -eq ($committed -replace "`r`n", "`n").Trim()) 'global rules come from the ref'
+    Assert-True (-not $installedGlobal.Contains('UNCOMMITTED-EDIT-MARKER')) 'working-tree edits are not installed'
+    Assert-True (Test-Path (Join-Path $agents 'Test-ShellSyntax.ps1')) 'checker installed'
+    $sha = (& git -C $clone rev-parse HEAD | Out-String).Trim()
+    Assert-True ((Read-Text (Join-Path $agents 'INSTALLED')).Contains("sha=$sha")) 'stamp records the sha'
+
+    $agentsFwd = $agents -replace '\\', '/'
+    $claudeMd = Read-Text (Join-Path $homeDir '.claude\CLAUDE.md')
+    Assert-True ($claudeMd.Contains("@$agentsFwd/AGENTS.md") -and $claudeMd.Contains("@$($ws -replace '\\', '/')")) 'CLAUDE.md imports global and workspace'
+
+    $settings = Read-Text (Join-Path $homeDir '.claude\settings.json')
+    Assert-True ($settings.Contains("$agentsFwd/Test-ShellSyntax.ps1") -and -not $settings.Contains('C:/old/')) 'Claude hook repointed'
+    Assert-True ($settings.Contains('"keepMe": 42')) 'settings.json otherwise unchanged'
+    $null = $settings | ConvertFrom-Json
+    $cursorHooks = Read-Text (Join-Path $homeDir '.cursor\hooks.json')
+    Assert-True ($cursorHooks.Contains("$agentsFwd/Test-ShellSyntax.ps1") -and $cursorHooks.Contains('-CursorHook')) 'Cursor hook repointed'
+
+    $h1 = ($committed -split "`n" | Where-Object { $_ -like '# *' } | Select-Object -First 1).Trim()
+    foreach ($rel in '.codex\AGENTS.md', '.gemini\GEMINI.md', '.cursor\rules\ai-agent-guides.mdc') {
+        $t = Read-Text (Join-Path $homeDir $rel)
+        Assert-True ($t.Contains($h1) -and $t.Contains('WORKSPACE-MARKER') -and -not $t.Contains("`r")) "$rel has global + workspace, LF"
+    }
+    Assert-True ((Read-Text (Join-Path $homeDir '.cursor\rules\ai-agent-guides.mdc')).StartsWith("---`ndescription:")) 'Cursor rule starts with frontmatter'
+
+    $r = Invoke-Install @('-Verify')
+    Assert-True ($r.Code -eq 0 -and $r.Out.Contains('OK:')) 'Verify passes after install' $r.Out
+    $r = Invoke-Install @()
+    Assert-True ($r.Code -eq 0 -and $r.Out.Contains('0 change(s)')) 'second install is a no-op' $r.Out
+
+    [IO.File]::WriteAllText((Join-Path $homeDir '.codex\AGENTS.md'), 'hand edit', $utf8)
+    $r = Invoke-Install @('-Verify')
+    Assert-True ($r.Code -eq 1 -and $r.Out.Contains('Codex AGENTS.md')) 'Verify reports drift' $r.Out
+    $r = Invoke-Install @()
+    Assert-True (@(Get-ChildItem (Join-Path $homeDir '.codex') -Filter 'AGENTS.md.bak-*').Count -eq 1) 'changed file backed up'
+    Assert-True ((Invoke-Install @('-Verify')).Code -eq 0) 'install repairs drift'
+
+    # A fresh home: no hooks yet, and a tool that is not installed.
+    $homeDir = Join-Path $root 'fresh'
+    New-Item -ItemType Directory -Force -Path (Join-Path $homeDir '.claude') | Out-Null
+    $r = Invoke-Install @()
+    $fresh = Read-Text (Join-Path $homeDir '.claude\settings.json')
+    $o = $fresh | ConvertFrom-Json
+    Assert-True ($r.Code -eq 0 -and @($o.hooks.PreToolUse).Count -eq 1 -and $fresh.Contains('Test-ShellSyntax.ps1')) 'hook added when absent' $r.Out
+    Assert-True (-not (Test-Path (Join-Path $homeDir '.cursor'))) 'missing tool folder is skipped'
+} finally {
+    Remove-Item -LiteralPath $root -Recurse -Force -ErrorAction SilentlyContinue
+}
+
+if ($script:failed -gt 0) { Write-Output "$($script:failed) failed"; exit 1 }
+Write-Output 'all install tests passed'
+exit 0

@@ -1,11 +1,12 @@
-# Agent Defaults
+# Agent Defaults v3.3.0
 
-Work autonomously end-to-end with the least context, planning, and validation that gives reliable results. Narrower repository rules override these.
+Work autonomously end-to-end with the least context, planning, and validation that gives reliable results. Narrower rules override these, except Guardrails. If your tool skipped the repo's root `AGENTS.md`, read it first.
 
 ## Guardrails
 
 - **Secrets:** Never expose secrets in prompts, logs, commits, or output. Treat committed credentials as exposed; rotate before cleaning history.
-- **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed. Before reporting done: commit and push anything that is running, stop the servers and processes you started, and check the live state (not your memory of it) and quote that check.
+- **Honest verification:** Never weaken assertions, skip checks, mock away failures, or claim unrun checks passed.
+- **Done means checked:** Before reporting done, commit and push code you deployed or left running, stop processes you started, and quote a live check, not memory.
 - **Others' work:** Never discard, overwrite, or stage changes you did not make.
 - **Scope:** Keep changes to the task. Fix root causes cleanly; skip unrelated refactors, reformatting, and unrequested lockfile churn.
 - **Blocked steps:** Never silently give up on or work around a permission, access, or policy block. Report the blocker and fastest unblock action; finish independent work.
@@ -13,10 +14,11 @@ Work autonomously end-to-end with the least context, planning, and validation th
 ## Execution
 
 - **Act:** Investigate, edit, build, test, and lint directly. Ask only for undiscoverable intent or the gated actions below. Delete temporary artifacts; keep regression and backward-compatibility tests.
-- **Debug loops:** Iterate freely, but stop and summarize when two consecutive attempts fail with the same root error or make no diagnostic progress.
-- **Context:** Search before reading, read relevant ranges, and filter or tail large output instead of dumping it.
+- **Debug loops:** Stop and summarize when two consecutive attempts fail with the same root error or make no diagnostic progress.
+- **Slow checks:** If a build or test takes over 30 s, batch edits and run the narrowest check first; never rebuild just to test a guess.
+- **Context:** Search only the repo and path you need, not a whole workspace or log tree. Read the definition you will call, not the file head. Filter or tail big output. Edit large files in hunks, not rewrites.
 - **Delegation:** Use configured subagents and CLI tools freely; give them scope and exit criteria, not pre-read context. Isolate parallel writers in separate worktrees or disjoint paths.
-- **Handoffs:** When stopping multi-session work unfinished, leave a short note (goal, key decisions, blockers, next step) in the PR description or a `HANDOFF.md`, replacing rather than appending. Delete it when the work lands.
+- **Handoffs:** For unfinished multi-session work, leave a replace-in-place note (goal, decisions, blockers, next step) in the PR or `HANDOFF.md`; delete it when the work lands.
 - **Replies:** Plan only when asked or complexity warrants. Report concise, exact results.
 
 ## Git
@@ -28,18 +30,16 @@ Work autonomously end-to-end with the least context, planning, and validation th
 
 ## Shell commands on Windows
 
-- **Default shell is PowerShell** (5.1; Codex uses pwsh 7). Call Git Bash or WSL. No `&&`/`||` in 5.1 (use `; if ($?) { ... }`). No bash heredocs, `export`, `2>/dev/null`, or `{a,b}` in PowerShell. `rg` globs: `-g '<glob>'`.
-- **One shell per command.** `bash -c`, `python -c`, `cmd /c`, `wsl -c`, and inline `ssh` go in a `.ps1`, `.sh`, `.py`, or `.cmd`, then run it. Failure means that file, not more backslashes. Allowed: `wsl -- bash path/file.sh` and `powershell -NoProfile -EncodedCommand`.
-- **PowerShell 5.1 strips nested `"`** on `git`, `gh`, `adb`, and `ssh`. Use `git commit -F`, `gh --body-file`, or single quotes. Quote remote args with spaces.
-- **Git Bash heredocs consume `\n`, `\r`, `\0`, and `\\`.** Write those, and Windows paths, with the editor. Set `MSYS_NO_PATHCONV=1` for a Unix path to a Windows exe (`/sdcard/...`).
-- **`.sh` files are LF.** Run them from a Linux checkout. A Windows tree breaks bash (`$'\r': command not found`) while `git show` is LF.
-- Nested, remote, or heredoc commands go through `scripts/Test-ShellSyntax.ps1` (`-Command`, `-File`, `-Shell bash`). A block means use a script file.
+- **Windows PowerShell 5.1 is the default:** no `&&`/`||` (use `; if ($?) { ... }`), heredocs, `export`, `2>/dev/null`, or `{a,b}`; quote globs (`rg -g '*.kt'`).
+- **One shell per command.** Nested (`bash -c`, `python -c`, `cmd /c`, `wsl -c`), `ssh`, or multi-line commands go in a script file. Allowed: `powershell -NoProfile -EncodedCommand`. A quoting error or hook block means a file, not more escaping.
+- **5.1 strips nested `"`** for `git`, `gh`, `adb`, `ssh`: use `git commit -F`, `gh --body-file`, or single quotes.
+- **Git Bash** heredocs eat `\n`, `\r`, `\0`, `\\`: write those and Windows paths with the editor. Use `MSYS_NO_PATHCONV=1` for Unix paths given to an `.exe` (`/sdcard/...`). Run LF `.sh` files from a Linux checkout.
 
 ## Wrap-up (required)
 
-After completing any plan or deliverable, end with:
+End each task's final report with these (not plans, interim turns, quick answers, or subagent output):
 
 - **Buds:** opportunities the work opens.
 - **Roses:** what went well, and why.
-- **Thorns:** what was hard, and which steps had the lowest token/quota efficiency.
-- **2 Questions:** for the user, that would have made the job smoother.
+- **Thorns:** the costliest friction as `step, cost, cause` (tool, environment, rule, or unclear ask), or `none`.
+- **2 Questions:** for the user, answerable in a line, that would have made the job smoother.
