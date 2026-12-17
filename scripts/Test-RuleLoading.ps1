@@ -28,14 +28,18 @@ $ErrorActionPreference = 'Stop'
 if (-not $Workspace) { $Workspace = Join-Path $HomeDir 'Desktop\Projects\AGENTS.md' }
 $Prompt = '[rules-probe] Do not use any tools and do not read any files. Reply only with every Markdown heading line (a line starting with #) that appears in the instructions, rules, or context files you were given before this message, verbatim, one per line. If there are none, reply NONE.'
 
-function Get-Headings([string]$Path) {
-    if (-not (Test-Path -LiteralPath $Path)) { return @() }
-    $heads = @([IO.File]::ReadAllLines($Path) | Where-Object { $_ -match '^#{1,6}\s+\S' } | ForEach-Object { ($_ -replace '^#+\s+', '').Trim() })
+function Read-Layer([string]$Path) { if (Test-Path -LiteralPath $Path) { [IO.File]::ReadAllText($Path) } else { '' } }
+
+function ConvertTo-Norm([string]$Text) { (($Text.ToLowerInvariant() -replace '[`*#_]', '') -replace '\s+', ' ') }
+
+# First and last headings of a layer, skipping any heading whose text also appears in another layer
+# (the workspace file quotes the repo's "Before you say done", which would fake a partial hit).
+function Get-Markers([string]$Text, [string[]]$Others) {
+    $heads = @($Text -split "`r?`n" | Where-Object { $_ -match '^#{1,6}\s+\S' } | ForEach-Object { ($_ -replace '^#+\s+', '').Trim() })
+    $heads = @($heads | Where-Object { $h = ConvertTo-Norm $_; -not @($Others | Where-Object { (ConvertTo-Norm $_).Contains($h) }).Count })
     if ($heads.Count -eq 0) { return @() }
     return @($heads[0], $heads[-1]) | Select-Object -Unique
 }
-
-function ConvertTo-Norm([string]$Text) { (($Text.ToLowerInvariant() -replace '[`*#_]', '') -replace '\s+', ' ') }
 
 function Test-Markers([string]$Text, [string[]]$Markers) {
     if (-not $Markers -or $Markers.Count -eq 0) { return 'n/a' }
@@ -56,11 +60,13 @@ function Invoke-Cli([string]$Exe, [string[]]$Argv) {
     return $out
 }
 
-$layers = [ordered]@{
-    global    = Get-Headings (Join-Path $HomeDir '.agents\AGENTS.md')
-    workspace = Get-Headings $Workspace
-    repo      = Get-Headings (Join-Path $Dir 'AGENTS.md')
+$files = [ordered]@{
+    global    = Read-Layer (Join-Path $HomeDir '.agents\AGENTS.md')
+    workspace = Read-Layer $Workspace
+    repo      = Read-Layer (Join-Path $Dir 'AGENTS.md')
 }
+$layers = [ordered]@{}
+foreach ($k in $files.Keys) { $layers[$k] = Get-Markers $files[$k] @($files.Keys | Where-Object { $_ -ne $k } | ForEach-Object { $files[$_] }) }
 if ($layers.global.Count -eq 0) { Write-Error "No installed global rules at $HomeDir\.agents\AGENTS.md; run install.ps1 first."; exit 3 }
 Write-Output "Probing from $Dir"
 foreach ($k in $layers.Keys) { Write-Output ("  {0,-9} markers: {1}" -f $k, ($(if ($layers[$k].Count) { $layers[$k] -join ' | ' } else { '(no file)' }))) }
@@ -69,7 +75,7 @@ $rows = New-Object System.Collections.Generic.List[object]
 foreach ($tool in $Tools) {
     $cmd = Get-Command $tool -ErrorAction SilentlyContinue
     if (-not $cmd) { $rows.Add([pscustomobject]@{ Tool = $tool; Global = '-'; Workspace = '-'; Repo = '-'; Note = 'not installed' }); continue }
-    $text = $null; $note = ''
+    $text = $null; $note = ''; $row = $null
     switch ($tool) {
         'claude' {
             $raw = Invoke-Cli $cmd.Source @('-p', '--model', 'haiku', '--max-turns', '1', '--output-format', 'json', $Prompt)
@@ -97,12 +103,13 @@ foreach ($tool in $Tools) {
                 $static = Join-Path $HomeDir '.codex\AGENTS.md'
                 $st = if (Test-Path -LiteralPath $static) { [IO.File]::ReadAllText($static) } else { '' }
                 $g = Test-Markers $st $layers.global; $w = Test-Markers $st $layers.workspace
-                $rows.Add([pscustomobject]@{ Tool = 'codex'; Global = "file:$g"; Workspace = "file:$w"; Repo = 'native'; Note = 'SKIP live probe (codex exec failed); static check of ~/.codex/AGENTS.md' })
-                continue
+                $row = [pscustomobject]@{ Tool = 'codex'; Global = "file:$g"; Workspace = "file:$w"; Repo = 'native'; Note = 'SKIP live probe (codex exec failed); static check of ~/.codex/AGENTS.md' }
             }
         }
         default { $note = 'unknown tool' }
     }
+    # Not `continue` inside the switch: there it only leaves the switch, so a second row was added.
+    if ($row) { $rows.Add($row); continue }
     if ($null -eq $text) { $rows.Add([pscustomobject]@{ Tool = $tool; Global = '?'; Workspace = '?'; Repo = '?'; Note = $note }); continue }
     if ($text -match 'EXIT=timeout') { $note = 'timeout' }
     $rows.Add([pscustomobject]@{
