@@ -28,12 +28,12 @@ Work autonomously end-to-end with the least context, planning, and validation th
 
 ## Shell commands on Windows
 
-- **Default shell is PowerShell** (5.1 on these PCs; Codex uses pwsh 7). Call bash (Git Bash/WSL) explicitly.
-- No `&&`/`||` in 5.1: use `; if ($?) { ... }` or separate calls. No bash heredocs (`<<EOF`), `export`, `2>/dev/null`, or `{a,b}` brace expansion in PowerShell.
-- Pass `rg` globs as `-g '<glob>'` in single quotes; never a bare `*` (Windows shells do not expand it for native tools).
-- Multi-line commands, nested shells (powershell to wsl/ssh/`bash -c`, `python -c`, `cmd /c`), and heavy quoting: write a temp script file (`.ps1`/`.sh`/`.py`) and run it; never inline.
-- Prefer single quotes (double quotes expand `$`). `.sh` files use LF endings.
-- If unsure of syntax, check first: `scripts/Test-ShellSyntax.ps1 -Command '<cmd>'` (or `-File <path>`, `-Shell bash`), found beside this file.
+- **Default shell is PowerShell** (5.1; Codex uses pwsh 7). Call Git Bash or WSL. No `&&`/`||` in 5.1 (use `; if ($?) { ... }`). No bash heredocs, `export`, `2>/dev/null`, or `{a,b}` in PowerShell. `rg` globs: `-g '<glob>'`.
+- **One shell per command.** `bash -c`, `python -c`, `cmd /c`, `wsl -c`, and inline `ssh` go in a `.ps1`, `.sh`, `.py`, or `.cmd`, then run it. Failure means that file, not more backslashes. Allowed: `wsl -- bash path/file.sh` and `powershell -NoProfile -EncodedCommand`.
+- **PowerShell 5.1 strips nested `"`** on `git`, `gh`, `adb`, and `ssh`. Use `git commit -F`, `gh --body-file`, or single quotes. Quote remote args with spaces.
+- **Git Bash heredocs consume `\n`, `\r`, `\0`, and `\\`.** Write those, and Windows paths, with the editor. Set `MSYS_NO_PATHCONV=1` for a Unix path to a Windows exe (`/sdcard/...`).
+- **`.sh` files are LF.** Run them from a Linux checkout. A Windows tree breaks bash (`$'\r': command not found`) while `git show` is LF.
+- Nested, remote, or heredoc commands go through `scripts/Test-ShellSyntax.ps1` (`-Command`, `-File`, `-Shell bash`). A block means use a script file.
 
 ## Wrap-up (required)
 

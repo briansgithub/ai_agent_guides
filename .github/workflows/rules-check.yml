@@ -11,3 +11,9 @@ jobs:
         with:
           python-version: "3.x"
       - run: python scripts/check_rules.py
+  fixtures:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Shell syntax fixtures
+        run: powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/Test-ShellSyntax.Fixtures.ps1

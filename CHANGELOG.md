@@ -1,5 +1,19 @@
 # Changelog
 
+## 3.2.0
+
+Shell-syntax rules now name the failures that still parse cleanly: nested inline shells, PowerShell 5.1 quote stripping, Git Bash heredoc escapes, CRLF shell scripts run from a Windows checkout, and MSYS path rewriting.
+
+### Changed
+
+- `AGENTS.md`: "Shell commands on Windows" now requires a script file for nested or remote commands, message files for `git`/`gh`, LF scripts from a Linux checkout, and `MSYS_NO_PATHCONV=1` for Unix paths passed to Windows executables. A quote or escape failure means switch to a file.
+- `scripts/Test-ShellSyntax.ps1`: structural checks sit on top of the parse check. `-Hook` blocks those hits for Claude Code. `-CursorHook` returns allow/deny JSON and fails open.
+
+### Added
+
+- `scripts/Test-ShellSyntax.Fixtures.ps1`: allow/deny cases for each structural pattern, run under Windows PowerShell 5.1.
+- Windows CI job runs those fixtures. The Ubuntu job still runs `scripts/check_rules.py`.
+
 ## 3.1.0
 
 Shell-syntax guardrails, from an analysis of shell parse errors across Codex, Claude Code, and Antigravity transcripts on two Windows PCs (most common: bash brace expansion and heredocs in PowerShell, unquoted `|`, `&&`/`||` in PowerShell 5.1, nested quoting across powershell/wsl/ssh/bash -c, CRLF in `.sh`).
