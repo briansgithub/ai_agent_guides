@@ -2,8 +2,9 @@
 
 | Path | Purpose | Copy into a repo? |
 |---|---|---|
-| `AGENTS.md` | The authoritative ruleset. | yes |
-| `CLAUDE.md`, `GEMINI.md`, and the other shims listed in `README.md` | One-line pointers to `AGENTS.md` for tools with their own rule file. | only those you use |
+| `AGENTS.md` | The authoritative, OS-agnostic always-on core ruleset. | yes |
+| `rules/*.md` | On-demand situational modules (Windows shell, Git workflow, multi-session, manual full wrap-up). | no (installed globally) |
+| `CLAUDE.md` and the other shims listed in `README.md` | Minimal pointers to `AGENTS.md` for tools with their own rule file (`CLAUDE.md` is 1 line; `GEMINI.md` is intentionally absent). | only those you use |
 | `README.md` | What this is, how to install and check it, entry-point matrix. | no |
 | `RATIONALE.md` | Evidence and enforcement for each rule; where a new lesson goes. | no |
 | `scripts/check_rules.py` | Stdlib size, version, pointer, and portability check. | optional |
