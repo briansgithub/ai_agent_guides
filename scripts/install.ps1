@@ -79,19 +79,36 @@ function Get-RefText([string]$Path, [bool]$Optional = $false) {
     catch { if ($Optional) { return $null } else { throw } }
 }
 
+function Get-LinkTarget([string]$Path) {
+    # A symlink here would make every write land in the file it points to (once, a repo's working tree).
+    if (-not (Test-Path -LiteralPath $Path)) { return $null }
+    $item = Get-Item -LiteralPath $Path -Force
+    if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { return [string](@($item.Target) -join ',') }
+    return $null
+}
+
 function Write-Target([string]$Path, [string]$Content, [string]$Label) {
+    $link = Get-LinkTarget $Path
     $current = if (Test-Path -LiteralPath $Path) { [IO.File]::ReadAllText($Path) } else { $null }
-    if ($current -ceq $Content) {
+    if ($current -ceq $Content -and $null -eq $link) {
         if (-not $Quiet) { Write-Output "ok      $Label" }
         return
     }
-    if ($Verify) { $script:Drift.Add("$Label differs from $Ref ($Path)"); return }
+    if ($Verify) {
+        if ($null -ne $link) { $script:Drift.Add("$Label is a link to $link, not a generated copy ($Path)") }
+        else { $script:Drift.Add("$Label differs from $Ref ($Path)") }
+        return
+    }
     if ($PSCmdlet.ShouldProcess($Path, "write $Label")) {
         $dir = Split-Path -Parent $Path
         if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
         if ($null -ne $current) {
             $bak = "$Path.bak-$(Get-Date -Format yyyyMMdd)"
             if (-not (Test-Path -LiteralPath $bak)) { Copy-Item -LiteralPath $Path -Destination $bak }
+        }
+        if ($null -ne $link) {
+            [IO.File]::Delete($Path)  # removes the link itself; the file it points to is untouched
+            Write-Output "unlinked $Label (was a link to $link)"
         }
         [IO.File]::WriteAllText($Path, $Content, $Utf8NoBom)
         $script:Changed++
