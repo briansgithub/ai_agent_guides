@@ -26,9 +26,9 @@ function Invoke-Checker([string]$Label, [int]$Expect, [string[]]$ArgList) {
     }
 }
 
-function Invoke-Stdin([string]$Label, [int]$Expect, [string]$Json, [string]$Switch, [string]$MustContain) {
+function Invoke-Stdin([string]$Label, [int]$Expect, [string]$Json, [string]$Switch, [string]$MustContain, [string]$Engine = $ps) {
     $path = Save-Text ($Label.Replace(' ', '_') + '.json') $Json
-    $out = Get-Content -Raw -LiteralPath $path | & $ps -NoProfile -ExecutionPolicy Bypass -File $checker $Switch
+    $out = Get-Content -Raw -LiteralPath $path | & $Engine -NoProfile -ExecutionPolicy Bypass -File $checker $Switch
     $code = $LASTEXITCODE
     $text = $out | Out-String
     $badCode = $code -ne $Expect
@@ -89,6 +89,15 @@ try {
     Invoke-Stdin 'cursor deny' 0 $cursorDeny '-CursorHook' '"permission":"deny"'
     Invoke-Stdin 'hook allow' 0 $hookAllow '-Hook' ''
     Invoke-Stdin 'hook deny' 2 $hookDeny '-Hook' ''
+    # pwsh decodes hook stdin differently (leading BOM); a hook that fails open there is silently off.
+    $pwsh = Get-Command pwsh -ErrorAction SilentlyContinue
+    if ($pwsh) {
+        Invoke-Stdin 'pwsh hook allow' 0 $hookAllow '-Hook' '' $pwsh.Source
+        Invoke-Stdin 'pwsh hook deny' 2 $hookDeny '-Hook' '' $pwsh.Source
+        Invoke-Stdin 'pwsh cursor deny' 0 $cursorDeny '-CursorHook' '"permission":"deny"' $pwsh.Source
+    } else {
+        Write-Output 'skip pwsh hook cases (pwsh not on PATH)'
+    }
 } finally {
     Remove-Item -LiteralPath $dir -Recurse -Force -ErrorAction SilentlyContinue
 }
