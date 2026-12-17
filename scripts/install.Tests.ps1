@@ -21,7 +21,8 @@ function Read-Text([string]$Path) { if (Test-Path -LiteralPath $Path) { [IO.File
 try {
     New-Item -ItemType Directory -Path $root | Out-Null
     $clone = Join-Path $root 'clone'
-    & git clone --quiet $repo $clone 2>&1 | Out-Null
+    # No 2>&1: under 5.1 with Stop, any stderr line (the detached-HEAD note in PR checkouts) throws.
+    & git -c advice.detachedHead=false clone --quiet $repo $clone | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "git clone failed ($LASTEXITCODE)" }
     $committed = (& git -C $clone show HEAD:AGENTS.md | Out-String)
     # An uncommitted edit in the source tree must never be installed.
